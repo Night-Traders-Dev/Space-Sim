@@ -1,0 +1,98 @@
+#version 450
+
+struct Particle {
+    vec4 position; // xyz = pos, w = mass
+    vec4 velocity; // xyz = vel, w = unused
+};
+
+layout(std140, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+layout(push_constant) uniform Constants {
+    float dt;
+    float gravity;
+    float damping;
+    uint particleCount;
+    float mouseX;
+    float mouseY;
+    float mouseMass;
+    uint padding;
+} constants;
+
+#define BLOCK_SIZE 256
+layout(local_size_x = BLOCK_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+shared vec4 sharedPositions[BLOCK_SIZE];
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    
+    vec4 pos = vec4(0.0);
+    vec4 vel = vec4(0.0);
+    
+    if (index < constants.particleCount) {
+        pos = particles[index].position;
+        vel = particles[index].velocity;
+    }
+
+    vec3 acceleration = vec3(0.0);
+    
+    // Mouse interaction (Black Hole)
+    if (constants.mouseMass > 0.0 && index < constants.particleCount) {
+        vec3 mousePos = vec3(constants.mouseX, constants.mouseY, 0.0);
+        vec3 diff = mousePos - pos.xyz;
+        float distSq = dot(diff, diff) + 0.5;
+        float force = (constants.gravity * constants.mouseMass) / distSq;
+        acceleration += normalize(diff) * force;
+    }
+
+    uint numTiles = (constants.particleCount + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    
+    for (uint tile = 0; tile < numTiles; tile++) {
+        uint globalTileIndex = tile * BLOCK_SIZE + gl_LocalInvocationID.x;
+        if (globalTileIndex < constants.particleCount) {
+            sharedPositions[gl_LocalInvocationID.x] = particles[globalTileIndex].position;
+        } else {
+            sharedPositions[gl_LocalInvocationID.x] = vec4(0.0);
+        }
+        
+        barrier(); // Wait for all threads to load the tile
+        
+        if (index < constants.particleCount) {
+            for (uint i = 0; i < BLOCK_SIZE; i++) {
+                uint otherIndex = tile * BLOCK_SIZE + i;
+                if (otherIndex >= constants.particleCount) break;
+                if (otherIndex == index) continue;
+                
+                vec4 otherPos = sharedPositions[i];
+                vec3 diff = otherPos.xyz - pos.xyz;
+                float distSq = dot(diff, diff) + 2.0; // Increased softening to prevent singularity explosions 
+                float force = (constants.gravity * otherPos.w) / distSq;
+                acceleration += normalize(diff) * force;
+            }
+        }
+        
+        barrier(); // Wait for all threads to finish computing before overwriting tile
+    }
+
+    if (index < constants.particleCount) {
+        vel.xyz += acceleration * constants.dt;
+        vel.xyz *= constants.damping;
+        
+        // Clamp velocity to prevent physics explosions from supermassive bodies
+        float speed = length(vel.xyz);
+        if (speed > 75.0) {
+            vel.xyz = (vel.xyz / speed) * 75.0;
+        }
+
+        pos.xyz += vel.xyz * constants.dt;
+
+        // Gentle bounding box
+        if (abs(pos.x) > 30.0) { pos.x = sign(pos.x) * 30.0; vel.x *= -0.5; }
+        if (abs(pos.y) > 20.0) { pos.y = sign(pos.y) * 20.0; vel.y *= -0.5; }
+
+        particles[index].position = pos;
+        particles[index].velocity = vel;
+    }
+}
