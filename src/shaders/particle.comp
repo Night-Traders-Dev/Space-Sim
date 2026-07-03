@@ -68,8 +68,12 @@ void main() {
                 vec4 otherPos = sharedPositions[i];
                 vec3 diff = otherPos.xyz - pos.xyz;
                 float distSq = dot(diff, diff) + 2.0; // Increased softening to prevent singularity explosions 
-                float force = (constants.gravity * otherPos.w) / distSq;
-                acceleration += normalize(diff) * force;
+                
+                // Prevent NaN virus if particles occupy the exact same position
+                if (distSq > 2.0001) { 
+                    float force = (constants.gravity * otherPos.w) / distSq;
+                    acceleration += normalize(diff) * force;
+                }
             }
         }
         
