@@ -56,6 +56,9 @@ float g_SpawnMass = 100.0f;
 float g_SpawnVelX = 0.0f;
 float g_SpawnVelY = 0.0f;
 bool g_WantsToSpawn = false;
+float g_CameraX = 0.0f;
+float g_CameraY = 0.0f;
+float g_CameraZoom = 25.0f;
 static VkInstance               g_Instance = VK_NULL_HANDLE;
 static VkPhysicalDevice         g_PhysicalDevice = VK_NULL_HANDLE;
 static VkDevice                 g_Device = VK_NULL_HANDLE;
@@ -378,10 +381,10 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         vkCmdBeginRenderPass(fd->CommandBuffer, &info, VK_SUBPASS_CONTENTS_INLINE);
     }
 
-    glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 100.0f);
-    glm::mat4 view = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -25.0f));
+    glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 1000.0f);
+    glm::mat4 view = glm::translate(glm::mat4(1.0f), glm::vec3(-g_CameraX, -g_CameraY, -g_CameraZoom));
     glm::mat4 viewProj = proj * view;
-    g_ParticleSystem.renderGrid(fd->CommandBuffer, g_MouseX, g_MouseY, g_MouseMass, (float)wd->Width / (float)wd->Height);
+    g_ParticleSystem.renderGrid(fd->CommandBuffer, g_MouseX, g_MouseY, g_MouseMass, (float)wd->Width / (float)wd->Height, g_CameraX, g_CameraY, g_CameraZoom);
     g_ParticleSystem.render(fd->CommandBuffer, g_ParticleCount, &viewProj[0][0]);
 
     // Record dear imgui primitives into command buffer
@@ -606,14 +609,27 @@ int main(int, char**)
         if (!is_minimized)
         {
             if (!io.WantCaptureMouse) {
+                // Camera Zoom
+                if (io.MouseWheel != 0.0f) {
+                    g_CameraZoom -= io.MouseWheel * 2.0f;
+                    if (g_CameraZoom < 1.0f) g_CameraZoom = 1.0f;
+                    if (g_CameraZoom > 200.0f) g_CameraZoom = 200.0f;
+                }
+                
+                // Camera Pan
+                if (ImGui::IsMouseDragging(2)) { // Middle click drag
+                    g_CameraX -= io.MouseDelta.x * 0.01f * (g_CameraZoom / 25.0f);
+                    g_CameraY -= io.MouseDelta.y * 0.01f * (g_CameraZoom / 25.0f);
+                }
+
                 float mouseWorldX = (io.MousePos.x / (float)wd->Width) * 2.0f - 1.0f;
                 float mouseWorldY = -((io.MousePos.y / (float)wd->Height) * 2.0f - 1.0f); // Invert Y to match Vulkan proj flip
                 float aspect = (float)wd->Width / (float)wd->Height;
                 float fov = 45.0f * (3.1415926535f / 180.0f);
-                float h = 2.0f * 25.0f * tan(fov / 2.0f);
+                float h = 2.0f * g_CameraZoom * tan(fov / 2.0f);
                 float w = h * aspect;
-                g_MouseX = mouseWorldX * (w / 2.0f);
-                g_MouseY = mouseWorldY * (h / 2.0f);
+                g_MouseX = (mouseWorldX * (w / 2.0f)) + g_CameraX;
+                g_MouseY = (mouseWorldY * (h / 2.0f)) + g_CameraY;
                 g_MouseMass = io.MouseDown[1] ? -50000.0f : 0.0f; // Right click repel only, left click now spawns
                 
                 if (ImGui::IsMouseClicked(0)) {

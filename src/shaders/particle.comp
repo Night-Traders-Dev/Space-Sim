@@ -24,6 +24,7 @@ layout(push_constant) uniform Constants {
 layout(local_size_x = BLOCK_SIZE, local_size_y = 1, local_size_z = 1) in;
 
 shared vec4 sharedPositions[BLOCK_SIZE];
+shared vec4 sharedVelocities[BLOCK_SIZE];
 
 void main() {
     uint index = gl_GlobalInvocationID.x;
@@ -53,8 +54,10 @@ void main() {
         uint globalTileIndex = tile * BLOCK_SIZE + gl_LocalInvocationID.x;
         if (globalTileIndex < constants.particleCount) {
             sharedPositions[gl_LocalInvocationID.x] = particles[globalTileIndex].position;
+            sharedVelocities[gl_LocalInvocationID.x] = particles[globalTileIndex].velocity;
         } else {
             sharedPositions[gl_LocalInvocationID.x] = vec4(0.0);
+            sharedVelocities[gl_LocalInvocationID.x] = vec4(0.0);
         }
         
         barrier(); // Wait for all threads to load the tile
@@ -66,8 +69,28 @@ void main() {
                 if (otherIndex == index) continue;
                 
                 vec4 otherPos = sharedPositions[i];
+                if (otherPos.w <= 0.0 || pos.w <= 0.0) continue; // Skip dead particles
+
                 vec3 diff = otherPos.xyz - pos.xyz;
-                float distSq = dot(diff, diff) + 2.0; // Increased softening to prevent singularity explosions 
+                float distSq = dot(diff, diff) + 2.0; // Increased softening
+                
+                // Collision detection (radius based on mass)
+                float myRadius = clamp(pos.w * 0.005, 0.1, 1.5); 
+                float otherRadius = clamp(otherPos.w * 0.005, 0.1, 1.5);
+                float colDist = myRadius + otherRadius;
+                
+                if (distSq < colDist * colDist) {
+                    if (otherPos.w > pos.w || (otherPos.w == pos.w && otherIndex > index)) {
+                        // We are the lighter particle (or lost tiebreaker), mark as dead
+                        pos.w = 0.0;
+                    } else {
+                        // We are heavier, absorb mass and conserve momentum
+                        vec4 otherVel = sharedVelocities[i];
+                        vel.xyz = (vel.xyz * pos.w + otherVel.xyz * otherPos.w) / (pos.w + otherPos.w);
+                        pos.w += otherPos.w;
+                    }
+                    continue; // Skip gravity calculation for colliding bodies
+                }
                 
                 // Prevent NaN virus if particles occupy the exact same position
                 if (distSq > 2.0001) { 

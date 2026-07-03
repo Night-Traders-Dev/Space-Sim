@@ -363,10 +363,10 @@ void ParticleSystem::render(VkCommandBuffer cmd, uint32_t activeParticles, const
     vkCmdDraw(cmd, activeParticles, 1, 0, 0);
 }
 
-void ParticleSystem::renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect) {
+void ParticleSystem::renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gridPipeline);
-    struct { float mat[16]; float mx; float my; float mmass; float aspect; } pcs = { {0}, mouseX, mouseY, mouseMass, aspect };
-    vkCmdPushConstants(cmd, gridPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 80, &pcs);
+    struct { float mat[16]; float mx; float my; float mmass; float aspect; float cx; float cy; float cz; } pcs = { {0}, mouseX, mouseY, mouseMass, aspect, camX, camY, camZoom };
+    vkCmdPushConstants(cmd, gridPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 92, &pcs);
     vkCmdDraw(cmd, 3, 1, 0, 0);
 }
 

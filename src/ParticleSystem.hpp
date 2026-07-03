@@ -22,7 +22,7 @@ public:
     
     // Record draw commands (should be called inside the main render pass)
     void render(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj);
-    void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect);
+    void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom);
     void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float mass, float vx, float vy);
 
     void resetGalaxy();

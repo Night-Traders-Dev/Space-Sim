@@ -11,6 +11,11 @@ layout(push_constant) uniform Constants {
 } constants;
 
 void main() {
+    if (inPosition.w <= 0.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // off-clip space
+        gl_PointSize = 0.0;
+        return;
+    }
     gl_PointSize = clamp(inPosition.w * 0.5, 1.0, 30.0); // Size based on mass, clamped so black holes don't eat the screen
     gl_Position = constants.viewProj * vec4(inPosition.xyz, 1.0);
     outMass = inPosition.w;
