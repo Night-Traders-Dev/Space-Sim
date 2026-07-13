@@ -1,0 +1,102 @@
+test_T1_CLEAR_PARTICLES (test_runner.Tier1FeatureCoverage.test_T1_CLEAR_PARTICLES) ... ok
+test_T1_GRAVITY_HIGH (test_runner.Tier1FeatureCoverage.test_T1_GRAVITY_HIGH) ... ok
+test_T1_GRAVITY_NORMAL (test_runner.Tier1FeatureCoverage.test_T1_GRAVITY_NORMAL) ... ok
+test_T1_GRAVITY_ZERO (test_runner.Tier1FeatureCoverage.test_T1_GRAVITY_ZERO) ... ok
+test_T1_HEADLESS_10_FRAMES (test_runner.Tier1FeatureCoverage.test_T1_HEADLESS_10_FRAMES) ... ok
+test_T1_HEADLESS_1_FRAME (test_runner.Tier1FeatureCoverage.test_T1_HEADLESS_1_FRAME) ... ok
+test_T1_MOUSE_ATTRACT (test_runner.Tier1FeatureCoverage.test_T1_MOUSE_ATTRACT) ... ok
+test_T1_MOUSE_REPEL (test_runner.Tier1FeatureCoverage.test_T1_MOUSE_REPEL) ... ok
+test_T1_OUTPUT_FILE (test_runner.Tier1FeatureCoverage.test_T1_OUTPUT_FILE) ... ok
+test_T1_PARTICLES_100 (test_runner.Tier1FeatureCoverage.test_T1_PARTICLES_100) ... ok
+test_T1_PARTICLES_1000 (test_runner.Tier1FeatureCoverage.test_T1_PARTICLES_1000) ... ok
+test_T1_PARTICLES_DEFAULT (test_runner.Tier1FeatureCoverage.test_T1_PARTICLES_DEFAULT) ... ok
+test_T1_PARTICLE_COUNT_LIMIT_100000 (test_runner.Tier1FeatureCoverage.test_T1_PARTICLE_COUNT_LIMIT_100000) ... ok
+test_T1_PARTICLE_COUNT_LIMIT_50000 (test_runner.Tier1FeatureCoverage.test_T1_PARTICLE_COUNT_LIMIT_50000) ... ok
+test_T1_RELATIVISTIC_OFF (test_runner.Tier1FeatureCoverage.test_T1_RELATIVISTIC_OFF) ... ok
+test_T1_RELATIVISTIC_ON (test_runner.Tier1FeatureCoverage.test_T1_RELATIVISTIC_ON) ... ok
+test_T1_SPAWN_GALAXY (test_runner.Tier1FeatureCoverage.test_T1_SPAWN_GALAXY) ... ok
+test_T1_SPAWN_MULTIPLE (test_runner.Tier1FeatureCoverage.test_T1_SPAWN_MULTIPLE) ... ok
+test_T1_SPAWN_SINGLE (test_runner.Tier1FeatureCoverage.test_T1_SPAWN_SINGLE) ... ok
+test_T1_STABILITY_30_FRAMES (test_runner.Tier1FeatureCoverage.test_T1_STABILITY_30_FRAMES) ... ok
+test_T1_STDOUT_DEFAULT (test_runner.Tier1FeatureCoverage.test_T1_STDOUT_DEFAULT) ... ok
+test_T1_TIMESCALE_FAST (test_runner.Tier1FeatureCoverage.test_T1_TIMESCALE_FAST) ... ok
+test_T1_TIMESCALE_NORMAL (test_runner.Tier1FeatureCoverage.test_T1_TIMESCALE_NORMAL) ... ok
+test_T1_TIMESCALE_ZERO (test_runner.Tier1FeatureCoverage.test_T1_TIMESCALE_ZERO) ... ok
+test_T1_VULKAN_VALIDATION (test_runner.Tier1FeatureCoverage.test_T1_VULKAN_VALIDATION) ... ok
+test_T2_GRAVITY_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_MAX) ... ok
+test_T2_GRAVITY_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_NEGATIVE) ... ok
+test_T2_GRAVITY_OVER_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_OVER_MAX) ... ok
+test_T2_HEADLESS_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_HEADLESS_NEGATIVE) ... ok
+test_T2_HEADLESS_ZERO (test_runner.Tier2BoundaryCornerCases.test_T2_HEADLESS_ZERO) ... ok
+test_T2_INVALID_ARGUMENT (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_ARGUMENT) ... ok
+test_T2_INVALID_HEADLESS_VALUE (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_HEADLESS_VALUE) ... ok
+test_T2_INVALID_PARTICLE_VALUE (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_PARTICLE_VALUE) ... ok
+test_T2_MOUSE_EXTREME_COORDS (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_EXTREME_COORDS) ... ok
+test_T2_MOUSE_MAX_REPEL (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_MAX_REPEL) ... ok
+test_T2_MOUSE_OVER_MAX_REPEL (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_OVER_MAX_REPEL) ... ok
+test_T2_PARTICLES_EMPTY (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_EMPTY) ... ok
+test_T2_PARTICLES_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_MAX) ... ok
+test_T2_PARTICLES_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_NEGATIVE) ... ok
+test_T2_PARTICLES_OVER_LIMIT (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_OVER_LIMIT) ... ok
+test_T2_SPAWN_EXTREME_COORDS_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_EXTREME_COORDS_NEGATIVE) ... ok
+test_T2_SPAWN_EXTREME_COORDS_POSITIVE (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_EXTREME_COORDS_POSITIVE) ... ok
+test_T2_SPAWN_MAX_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_MAX_MASS) ... ok
+test_T2_SPAWN_MIN_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_MIN_MASS) ... ok
+test_T2_SPAWN_OVER_MAX_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_OVER_MAX_MASS) ... ok
+test_T2_SPAWN_SAME_COORDS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_SAME_COORDS) ... ok
+test_T2_SPAWN_UNDER_MIN_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_UNDER_MIN_MASS) ... ok
+test_T2_TIMESCALE_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_MAX) ... ok
+test_T2_TIMESCALE_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_NEGATIVE) ... ok
+test_T2_TIMESCALE_OVER_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_OVER_MAX) ... ok
+test_T3_CLEAR_AND_SPAWN (test_runner.Tier3CrossFeature.test_T3_CLEAR_AND_SPAWN) ... ok
+test_T3_GALAXY_RELATIVISTIC_HIGH_GRAVITY (test_runner.Tier3CrossFeature.test_T3_GALAXY_RELATIVISTIC_HIGH_GRAVITY) ... ok
+test_T3_GALAXY_WITH_MOUSE (test_runner.Tier3CrossFeature.test_T3_GALAXY_WITH_MOUSE) ... ok
+test_T3_MAX_PARTICLES_WITH_MOUSE_AND_GRAVITY (test_runner.Tier3CrossFeature.test_T3_MAX_PARTICLES_WITH_MOUSE_AND_GRAVITY) ... ok
+test_T3_SPAWN_AT_MOUSE (test_runner.Tier3CrossFeature.test_T3_SPAWN_AT_MOUSE) ... ok
+test_T4_CHAOTIC_THREE_BODY (test_runner.Tier4RealWorld.test_T4_CHAOTIC_THREE_BODY) ... ok
+test_T4_GALAXY_STABILITY_100_FRAMES (test_runner.Tier4RealWorld.test_T4_GALAXY_STABILITY_100_FRAMES) ... ok
+test_T4_HIGH_GRAVITY_COLLAPSE (test_runner.Tier4RealWorld.test_T4_HIGH_GRAVITY_COLLAPSE) ... ok
+test_T4_HIGH_VELOCITY_DISPERSAL (test_runner.Tier4RealWorld.test_T4_HIGH_VELOCITY_DISPERSAL) ... ok
+test_T4_MAX_PARTICLES_100_FRAMES (test_runner.Tier4RealWorld.test_T4_MAX_PARTICLES_100_FRAMES) ... ok
+test_T5_IDENTICAL_COORDINATES_DROP (test_runner.Tier5AdversarialCoverageHardening.test_T5_IDENTICAL_COORDINATES_DROP)
+Adversarial Test 3: Identical Coordinates Tree Drop. ... FAIL
+test_T5_MASS_CONSERVATION_COLLISION (test_runner.Tier5AdversarialCoverageHardening.test_T5_MASS_CONSERVATION_COLLISION)
+Adversarial Test 2: Mass Conservation During Collision. ... ok
+test_T5_NAN_COORDINATE_PROPAGATION (test_runner.Tier5AdversarialCoverageHardening.test_T5_NAN_COORDINATE_PROPAGATION)
+Adversarial Test 5: NaN Coordinate Propagation. ... ok
+test_T5_QUADTREE_EXHAUSTION_STRESS (test_runner.Tier5AdversarialCoverageHardening.test_T5_QUADTREE_EXHAUSTION_STRESS)
+Adversarial Test 1: Node Pool Exhaustion Stress. ... ok
+test_T5_WARP_DEADLOCK_DENSE_SPAWN (test_runner.Tier5AdversarialCoverageHardening.test_T5_WARP_DEADLOCK_DENSE_SPAWN)
+Adversarial Test 4: Dense Cluster Warp Contention. ... FAIL
+
+======================================================================
+FAIL: test_T5_IDENTICAL_COORDINATES_DROP (test_runner.Tier5AdversarialCoverageHardening.test_T5_IDENTICAL_COORDINATES_DROP)
+Adversarial Test 3: Identical Coordinates Tree Drop.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 870, in test_T5_IDENTICAL_COORDINATES_DROP
+AssertionError: 3 != 1 : Expected particles to merge into 1, but got 3 active particles due to identical coordinate tree drop.
+
+======================================================================
+FAIL: test_T5_WARP_DEADLOCK_DENSE_SPAWN (test_runner.Tier5AdversarialCoverageHardening.test_T5_WARP_DEADLOCK_DENSE_SPAWN)
+Adversarial Test 4: Dense Cluster Warp Contention.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 903, in test_T5_WARP_DEADLOCK_DENSE_SPAWN
+    def test_T5_WARP_DEADLOCK_DENSE_SPAWN(self):
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1000 not less than 500 : Expected particles to merge, but got 1000 active particles due to warp contention drops.
+
+----------------------------------------------------------------------
+Ran 65 tests in 101.931s
+
+FAILED (failures=2)
+DENSE_SPAWN
+    def test_T5_WARP_DEADLOCK_DENSE_SPAWN(self):
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1000 not less than 500 : Expected particles to merge, but got 1000 active particles due to warp contention drops.
+
+----------------------------------------------------------------------
+Ran 65 tests in 103.578s
+
+FAILED (failures=2)

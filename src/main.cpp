@@ -60,11 +60,38 @@ bool g_WantsToSpawn = false;
 bool g_StopRequested = false;
 int g_BatchSpawnCount = 0;
 bool g_SpawnMode = false;
+bool g_Relativistic = false;
 float g_CameraX = 0.0f;
 float g_CameraY = 0.0f;
 float g_CameraZoom = 70.0f;
-float g_CameraRotX = 0.7f; // Tilted downward by default to show 3D depth
+float g_CameraRotX = 0.7f;
 float g_CameraRotY = 0.0f;
+
+// Selection
+int g_SelectedIndex = -1;
+bool g_SelectRequested = false;
+ParticleData g_SelectedData{};
+glm::vec3 g_MouseRayOrigin(0.0f);
+glm::vec3 g_MouseRayDir(0.0f);
+bool g_ShowInfoWindow = false;
+
+// Offscreen rendering for selected object preview
+static VkImage g_OffscreenImage = VK_NULL_HANDLE;
+static VkDeviceMemory g_OffscreenMemory = VK_NULL_HANDLE;
+static VkImageView g_OffscreenView = VK_NULL_HANDLE;
+static VkRenderPass g_OffscreenRenderPass = VK_NULL_HANDLE;
+static VkFramebuffer g_OffscreenFramebuffer = VK_NULL_HANDLE;
+static VkSampler g_OffscreenSampler = VK_NULL_HANDLE;
+static VkPipeline g_OffscreenPipeline = VK_NULL_HANDLE;
+static VkPipelineLayout g_OffscreenPipelineLayout = VK_NULL_HANDLE;
+static VkDescriptorSet g_OffscreenDescSet = VK_NULL_HANDLE;
+static VkCommandPool g_OffscreenCmdPool = VK_NULL_HANDLE;
+
+// Second camera for selected object
+static float g_SelCamZoom = 15.0f;
+static float g_SelCamRotX = 0.5f;
+static float g_SelCamRotY = 0.0f;
+
 static VkInstance               g_Instance = VK_NULL_HANDLE;
 static VkPhysicalDevice         g_PhysicalDevice = VK_NULL_HANDLE;
 static VkDevice                 g_Device = VK_NULL_HANDLE;
@@ -257,12 +284,12 @@ static void SetupVulkan(ImVector<const char*> instance_extensions)
     {
         VkDescriptorPoolSize pool_sizes[] =
         {
-            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1 },
+            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 },
         };
         VkDescriptorPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         pool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-        pool_info.maxSets = 1;
+        pool_info.maxSets = 4;
         pool_info.poolSizeCount = (uint32_t)IM_ARRAYSIZE(pool_sizes);
         pool_info.pPoolSizes = pool_sizes;
         err = vkCreateDescriptorPool(g_Device, &pool_info, g_Allocator, &g_DescriptorPool);
@@ -339,8 +366,13 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
 
     ImGui_ImplVulkanH_Frame* fd = &wd->Frames[wd->FrameIndex];
     {
-        err = vkWaitForFences(g_Device, 1, &fd->Fence, VK_TRUE, UINT64_MAX);    // wait indefinitely instead of periodically checking
+        err = vkWaitForFences(g_Device, 1, &fd->Fence, VK_TRUE, UINT64_MAX);
         check_vk_result(err);
+
+        // Read selected particle data (copied to staging in previous frame)
+        if (g_SelectedIndex >= 0) {
+            g_SelectedData = g_ParticleSystem.getParticle(g_SelectedIndex);
+        }
 
         err = vkResetFences(g_Device, 1, &fd->Fence);
         check_vk_result(err);
@@ -386,14 +418,68 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         }
     }
 
-    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseMass, g_StopRequested ? 1u : 0u);
+    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseMass, g_StopRequested ? 1u : 0u, g_Relativistic ? 1u : 0u);
     g_StopRequested = false;
 
     VkMemoryBarrier memBarrier = {};
     memBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     memBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    memBarrier.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT;
-    vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, 0, 1, &memBarrier, 0, nullptr, 0, nullptr);
+    memBarrier.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &memBarrier, 0, nullptr, 0, nullptr);
+
+    // Readback particle data for selection
+    if (g_SelectRequested && g_ParticleCount > 0) {
+        g_ParticleSystem.readParticles(fd->CommandBuffer, g_ParticleCount);
+        VkMemoryBarrier copyBarrier{};
+        copyBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        copyBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        copyBarrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &copyBarrier, 0, nullptr, 0, nullptr);
+    }
+
+    // Real-time per-frame readback for selected object
+    if (g_SelectedIndex >= 0) {
+        g_ParticleSystem.copyParticleToStaging(fd->CommandBuffer, g_SelectedIndex);
+        VkMemoryBarrier frameBarrier{};
+        frameBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        frameBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        frameBarrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &frameBarrier, 0, nullptr, 0, nullptr);
+    }
+
+    // Offscreen preview render (before main render pass)
+    if (g_ShowInfoWindow && g_SelectedIndex >= 0 && g_SelectedData.pos[3] > 0.0f) {
+        glm::vec3 selPos(g_SelectedData.pos[0], g_SelectedData.pos[1], g_SelectedData.pos[2]);
+        float selRadius = g_SelectedData.dat[2];
+        g_SelCamZoom = selRadius * 5.0f + 5.0f;
+
+        glm::mat4 selProj = glm::perspective(glm::radians(45.0f), 1.0f, 0.1f, 1e7f);
+        glm::mat4 selView = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_SelCamZoom));
+        selView = glm::rotate(selView, g_SelCamRotX, glm::vec3(1.0f, 0.0f, 0.0f));
+        selView = glm::rotate(selView, g_SelCamRotY, glm::vec3(0.0f, 1.0f, 0.0f));
+        selView = glm::translate(selView, glm::vec3(-selPos.x, -selPos.y, -selPos.z));
+        glm::mat4 selVP = selProj * selView;
+
+        VkClearValue clear = {{{0.0f, 0.0f, 0.0f, 0.0f}}};
+        VkRenderPassBeginInfo rpInfo{};
+        rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+        rpInfo.renderPass = g_OffscreenRenderPass;
+        rpInfo.framebuffer = g_OffscreenFramebuffer;
+        rpInfo.renderArea.extent = {256, 256};
+        rpInfo.clearValueCount = 1;
+        rpInfo.pClearValues = &clear;
+        vkCmdBeginRenderPass(fd->CommandBuffer, &rpInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+        VkViewport vp = {0, 0, 256, 256, 0.0f, 1.0f};
+        VkRect2D sc = {{0, 0}, {256, 256}};
+        vkCmdSetViewport(fd->CommandBuffer, 0, 1, &vp);
+        vkCmdSetScissor(fd->CommandBuffer, 0, 1, &sc);
+
+        g_ParticleSystem.renderWithPipeline(fd->CommandBuffer, g_ParticleCount, &selVP[0][0], g_OffscreenPipeline, g_OffscreenPipelineLayout);
+        vkCmdEndRenderPass(fd->CommandBuffer);
+
+        // Transition offscreen image for shader read (render pass does this via finalLayout)
+    }
 
     {
         VkRenderPassBeginInfo info = {};
@@ -405,6 +491,10 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         info.clearValueCount = 1;
         info.pClearValues = &wd->ClearValue;
         vkCmdBeginRenderPass(fd->CommandBuffer, &info, VK_SUBPASS_CONTENTS_INLINE);
+        VkViewport mainVp = {0, 0, (float)wd->Width, (float)wd->Height, 0.0f, 1.0f};
+        VkRect2D mainSc = {{0, 0}, {(uint32_t)wd->Width, (uint32_t)wd->Height}};
+        vkCmdSetViewport(fd->CommandBuffer, 0, 1, &mainVp);
+        vkCmdSetScissor(fd->CommandBuffer, 0, 1, &mainSc);
     }
 
     glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 1e7f);
@@ -462,6 +552,266 @@ static void FramePresent(ImGui_ImplVulkanH_Window* wd)
     wd->SemaphoreIndex = (wd->SemaphoreIndex + 1) % wd->SemaphoreCount; // Now we can use the next set of semaphores
 }
 
+// ---- Helpers for object info ----
+// 1 sim mass unit = 5.972e24 kg (1 Earth mass)
+static const double MASS_SCALE = 5.972e24;
+
+static std::string formatMetricMass(double simMass) {
+    double kg = simMass * MASS_SCALE;
+    if (kg > 1.989e30) {
+        char buf[64]; snprintf(buf, sizeof(buf), "%.2f M☉ (%.2e kg)", kg / 1.989e30, kg); return buf;
+    } else if (kg > 1.898e27) {
+        char buf[64]; snprintf(buf, sizeof(buf), "%.2f M_Jup (%.2e kg)", kg / 1.898e27, kg); return buf;
+    } else if (kg > 5.972e24) {
+        char buf[64]; snprintf(buf, sizeof(buf), "%.2f M_Earth (%.2e kg)", kg / 5.972e24, kg); return buf;
+    } else if (kg > 1.0) {
+        char buf[64]; snprintf(buf, sizeof(buf), "%.2e kg", kg); return buf;
+    } else {
+        return "< 1 kg";
+    }
+}
+
+static std::string getTypeName(float type) {
+    if (type == 5.0) return "Black Hole";
+    else if (type == 0.0) return "Star";
+    else if (type == 1.0) return "Planet";
+    else if (type == 2.0) return "Moon";
+    else if (type == 3.0) return "Asteroid";
+    else if (type == 4.0) return "Comet";
+    else if (type == 6.0) return "Hydrogen Gas";
+    else if (type == 7.0) return "Helium Gas";
+    else if (type == 8.0) return "Nitrogen Gas";
+    else if (type == 9.0) return "Oxygen Gas";
+    else return "Unknown";
+}
+
+static std::string generateName(float seed, float type) {
+    const char* prefixes[] = {"Kraken", "Nova", "Vega", "Orion", "Lyra", "Aether", "Nexus", "Sol", "Astra", "Umbra"};
+    const char* typePref[] = {"STAR", "PLA", "MOON", "AST", "COM", "BH", "H", "HE", "N", "O"};
+    int ti = (int)type;
+    if (ti < 0 || ti > 9) ti = 0;
+    int pi = (int)(seed * 1000) % 10;
+    int serial = (int)(seed * 100000) % 9999;
+    char buf[64];
+    snprintf(buf, sizeof(buf), "%s-%s-%04d", prefixes[pi], typePref[ti], serial);
+    return buf;
+}
+
+static std::string formatVelocity(float vx, float vy, float vz) {
+    float speed = sqrt(vx*vx + vy*vy + vz*vz);
+    char buf[64]; snprintf(buf, sizeof(buf), "%.2f km/s", (double)speed);
+    return buf;
+}
+
+static std::string formatDensity(float mass, float radius) {
+    if (radius <= 0.0f) return "N/A";
+    double volume = (4.0 / 3.0) * 3.14159 * pow(radius, 3.0);
+    if (volume <= 0.0) return "N/A";
+    double density = (mass * MASS_SCALE * 1000.0) / (volume * 1e6); // g/cm³ (convert kg to g, radius in sim units ≈ 10³ km)
+    char buf[64]; snprintf(buf, sizeof(buf), "%.2f g/cm³", density);
+    return buf;
+}
+
+// ---- Sci-Fi UI Theme ----
+static void SetupSciFiTheme() {
+    ImGuiStyle& s = ImGui::GetStyle();
+    s.WindowPadding    = ImVec2(14, 14);
+    s.FramePadding     = ImVec2(10, 6);
+    s.ItemSpacing      = ImVec2(10, 6);
+    s.ItemInnerSpacing = ImVec2(8, 6);
+    s.IndentSpacing    = 20.0f;
+    s.ScrollbarSize    = 14.0f;
+    s.GrabMinSize      = 8.0f;
+
+    s.WindowBorderSize  = 1.0f;
+    s.ChildBorderSize   = 0.0f;
+    s.PopupBorderSize   = 1.0f;
+    s.FrameBorderSize   = 0.0f;
+
+    s.WindowRounding    = 8.0f;
+    s.ChildRounding     = 4.0f;
+    s.FrameRounding     = 4.0f;
+    s.PopupRounding     = 6.0f;
+    s.ScrollbarRounding = 6.0f;
+    s.GrabRounding      = 4.0f;
+    s.TabRounding       = 4.0f;
+
+    // Sci-fi color palette (deep space + cyan accents)
+    auto c = [](float r, float g, float b, float a=1.0f) { return ImVec4(r,g,b,a); };
+    s.Colors[ImGuiCol_WindowBg]          = c(0.05f, 0.05f, 0.10f, 0.94f);
+    s.Colors[ImGuiCol_ChildBg]           = c(0.04f, 0.04f, 0.08f, 1.00f);
+    s.Colors[ImGuiCol_PopupBg]           = c(0.08f, 0.08f, 0.14f, 0.94f);
+    s.Colors[ImGuiCol_Border]            = c(0.15f, 0.25f, 0.35f, 0.50f);
+    s.Colors[ImGuiCol_BorderShadow]      = c(0.00f, 0.00f, 0.00f, 0.00f);
+    s.Colors[ImGuiCol_FrameBg]           = c(0.08f, 0.09f, 0.16f, 0.60f);
+    s.Colors[ImGuiCol_FrameBgHovered]    = c(0.12f, 0.14f, 0.24f, 0.80f);
+    s.Colors[ImGuiCol_FrameBgActive]     = c(0.00f, 0.35f, 0.45f, 0.60f);
+    s.Colors[ImGuiCol_TitleBg]           = c(0.04f, 0.04f, 0.08f, 1.00f);
+    s.Colors[ImGuiCol_TitleBgActive]     = c(0.06f, 0.08f, 0.16f, 1.00f);
+    s.Colors[ImGuiCol_TitleBgCollapsed]  = c(0.04f, 0.04f, 0.08f, 0.80f);
+    s.Colors[ImGuiCol_MenuBarBg]         = c(0.06f, 0.06f, 0.12f, 1.00f);
+    s.Colors[ImGuiCol_ScrollbarBg]       = c(0.04f, 0.04f, 0.08f, 1.00f);
+    s.Colors[ImGuiCol_ScrollbarGrab]     = c(0.10f, 0.20f, 0.30f, 1.00f);
+    s.Colors[ImGuiCol_ScrollbarGrabHovered]  = c(0.00f, 0.50f, 0.60f, 1.00f);
+    s.Colors[ImGuiCol_ScrollbarGrabActive]   = c(0.00f, 0.70f, 0.80f, 1.00f);
+    s.Colors[ImGuiCol_CheckMark]         = c(0.00f, 0.80f, 0.85f, 1.00f);
+    s.Colors[ImGuiCol_SliderGrab]        = c(0.00f, 0.50f, 0.60f, 1.00f);
+    s.Colors[ImGuiCol_SliderGrabActive]  = c(0.00f, 0.80f, 0.85f, 1.00f);
+    s.Colors[ImGuiCol_Button]            = c(0.10f, 0.12f, 0.20f, 1.00f);
+    s.Colors[ImGuiCol_ButtonHovered]     = c(0.18f, 0.22f, 0.35f, 1.00f);
+    s.Colors[ImGuiCol_ButtonActive]      = c(0.00f, 0.45f, 0.55f, 1.00f);
+    s.Colors[ImGuiCol_Header]            = c(0.00f, 0.35f, 0.45f, 0.35f);
+    s.Colors[ImGuiCol_HeaderHovered]     = c(0.00f, 0.40f, 0.55f, 0.55f);
+    s.Colors[ImGuiCol_HeaderActive]      = c(0.00f, 0.50f, 0.65f, 0.65f);
+    s.Colors[ImGuiCol_Separator]         = c(0.15f, 0.25f, 0.35f, 0.50f);
+    s.Colors[ImGuiCol_SeparatorHovered]  = c(0.00f, 0.50f, 0.60f, 0.60f);
+    s.Colors[ImGuiCol_SeparatorActive]   = c(0.00f, 0.70f, 0.80f, 0.80f);
+    s.Colors[ImGuiCol_ResizeGrip]        = c(0.00f, 0.40f, 0.50f, 0.30f);
+    s.Colors[ImGuiCol_ResizeGripHovered] = c(0.00f, 0.50f, 0.60f, 0.60f);
+    s.Colors[ImGuiCol_ResizeGripActive]  = c(0.00f, 0.70f, 0.80f, 0.90f);
+    s.Colors[ImGuiCol_Tab]               = c(0.06f, 0.06f, 0.12f, 1.00f);
+    s.Colors[ImGuiCol_TabHovered]        = c(0.12f, 0.18f, 0.30f, 1.00f);
+    s.Colors[ImGuiCol_TabActive]         = c(0.00f, 0.35f, 0.45f, 1.00f);
+    s.Colors[ImGuiCol_TabUnfocused]      = c(0.06f, 0.06f, 0.12f, 1.00f);
+    s.Colors[ImGuiCol_TabUnfocusedActive]= c(0.08f, 0.10f, 0.18f, 1.00f);
+    s.Colors[ImGuiCol_Text]              = c(0.80f, 0.85f, 0.95f, 1.00f);
+    s.Colors[ImGuiCol_TextDisabled]      = c(0.40f, 0.45f, 0.55f, 1.00f);
+    s.Colors[ImGuiCol_TextSelectedBg]    = c(0.00f, 0.50f, 0.60f, 0.40f);
+    s.Colors[ImGuiCol_NavHighlight]      = c(0.00f, 0.70f, 0.80f, 0.80f);
+    s.Colors[ImGuiCol_NavWindowingHighlight] = c(0.60f, 0.70f, 0.90f, 0.70f);
+    s.Colors[ImGuiCol_NavWindowingDimBg] = c(0.80f, 0.80f, 0.80f, 0.20f);
+    s.Colors[ImGuiCol_ModalWindowDimBg]  = c(0.04f, 0.04f, 0.08f, 0.60f);
+}
+
+// ---- Offscreen resource management ----
+struct OffscreenRes {
+    VkDevice device;
+} g_Offscreen;
+
+static void initOffscreenResources(VkDevice device, VkPhysicalDevice physicalDevice, VkDescriptorSetLayout descSetLayout) {
+    g_Offscreen.device = device;
+    const uint32_t OW = 256, OH = 256;
+
+    VkImageCreateInfo imgInfo{};
+    imgInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imgInfo.imageType = VK_IMAGE_TYPE_2D;
+    imgInfo.format = VK_FORMAT_B8G8R8A8_UNORM;
+    imgInfo.extent = {OW, OH, 1};
+    imgInfo.mipLevels = 1;
+    imgInfo.arrayLayers = 1;
+    imgInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+    imgInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+    imgInfo.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    imgInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    vkCreateImage(device, &imgInfo, nullptr, &g_OffscreenImage);
+
+    VkMemoryRequirements memReqs;
+    vkGetImageMemoryRequirements(device, g_OffscreenImage, &memReqs);
+    VkMemoryAllocateInfo allocInfo{};
+    allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocInfo.allocationSize = memReqs.size;
+    VkPhysicalDeviceMemoryProperties memProps;
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProps);
+    for (uint32_t i = 0; i < memProps.memoryTypeCount; i++) {
+        if ((memReqs.memoryTypeBits & (1 << i)) && (memProps.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+            allocInfo.memoryTypeIndex = i; break;
+        }
+    }
+    vkAllocateMemory(device, &allocInfo, nullptr, &g_OffscreenMemory);
+    vkBindImageMemory(device, g_OffscreenImage, g_OffscreenMemory, 0);
+
+    VkImageViewCreateInfo viewInfo{};
+    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewInfo.image = g_OffscreenImage;
+    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = VK_FORMAT_B8G8R8A8_UNORM;
+    viewInfo.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCreateImageView(device, &viewInfo, nullptr, &g_OffscreenView);
+
+    VkAttachmentDescription colorAtt{};
+    colorAtt.format = VK_FORMAT_B8G8R8A8_UNORM;
+    colorAtt.samples = VK_SAMPLE_COUNT_1_BIT;
+    colorAtt.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAtt.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAtt.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAtt.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    colorAtt.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    colorAtt.finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+    VkAttachmentReference colorRef{};
+    colorRef.attachment = 0;
+    colorRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments = &colorRef;
+
+    VkRenderPassCreateInfo rpInfo{};
+    rpInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    rpInfo.attachmentCount = 1;
+    rpInfo.pAttachments = &colorAtt;
+    rpInfo.subpassCount = 1;
+    rpInfo.pSubpasses = &subpass;
+    vkCreateRenderPass(device, &rpInfo, nullptr, &g_OffscreenRenderPass);
+
+    VkFramebufferCreateInfo fbInfo{};
+    fbInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    fbInfo.renderPass = g_OffscreenRenderPass;
+    fbInfo.attachmentCount = 1;
+    fbInfo.pAttachments = &g_OffscreenView;
+    fbInfo.width = OW;
+    fbInfo.height = OH;
+    fbInfo.layers = 1;
+    vkCreateFramebuffer(device, &fbInfo, nullptr, &g_OffscreenFramebuffer);
+
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = VK_FILTER_LINEAR;
+    samplerInfo.minFilter = VK_FILTER_LINEAR;
+    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    vkCreateSampler(device, &samplerInfo, nullptr, &g_OffscreenSampler);
+
+    // Offscreen pipeline layout (same as graphics: push_const 64 bytes vertex)
+    VkPushConstantRange push{};
+    push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    push.offset = 0;
+    push.size = 64;
+
+    VkPipelineLayoutCreateInfo plInfo{};
+    plInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    plInfo.setLayoutCount = 1;
+    plInfo.pSetLayouts = &descSetLayout;
+    plInfo.pushConstantRangeCount = 1;
+    plInfo.pPushConstantRanges = &push;
+    vkCreatePipelineLayout(device, &plInfo, nullptr, &g_OffscreenPipelineLayout);
+
+    g_OffscreenPipeline = g_ParticleSystem.createGraphicsPipeline(g_OffscreenRenderPass, g_OffscreenPipelineLayout);
+
+    g_OffscreenDescSet = ImGui_ImplVulkan_AddTexture(g_OffscreenSampler, g_OffscreenView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
+static void destroyOffscreenResources() {
+    VkDevice device = g_Offscreen.device;
+    if (!device) return;
+    if (g_OffscreenPipeline) vkDestroyPipeline(device, g_OffscreenPipeline, nullptr);
+    if (g_OffscreenPipelineLayout) vkDestroyPipelineLayout(device, g_OffscreenPipelineLayout, nullptr);
+    if (g_OffscreenFramebuffer) vkDestroyFramebuffer(device, g_OffscreenFramebuffer, nullptr);
+    if (g_OffscreenRenderPass) vkDestroyRenderPass(device, g_OffscreenRenderPass, nullptr);
+    if (g_OffscreenSampler) vkDestroySampler(device, g_OffscreenSampler, nullptr);
+    if (g_OffscreenView) vkDestroyImageView(device, g_OffscreenView, nullptr);
+    if (g_OffscreenImage) vkDestroyImage(device, g_OffscreenImage, nullptr);
+    if (g_OffscreenMemory) vkFreeMemory(device, g_OffscreenMemory, nullptr);
+    g_OffscreenPipeline = VK_NULL_HANDLE; g_OffscreenPipelineLayout = VK_NULL_HANDLE;
+    g_OffscreenFramebuffer = VK_NULL_HANDLE; g_OffscreenRenderPass = VK_NULL_HANDLE;
+    g_OffscreenSampler = VK_NULL_HANDLE; g_OffscreenView = VK_NULL_HANDLE;
+    g_OffscreenImage = VK_NULL_HANDLE; g_OffscreenMemory = VK_NULL_HANDLE;
+    g_OffscreenDescSet = VK_NULL_HANDLE;
+}
+
 // Main code
 int main(int, char**)
 {
@@ -504,8 +854,7 @@ int main(int, char**)
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 
     // Setup Dear ImGui style
-    ImGui::StyleColorsDark();
-    //ImGui::StyleColorsLight();
+    SetupSciFiTheme();
 
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForVulkan(window, true);
@@ -543,6 +892,10 @@ int main(int, char**)
     psInfo.maxParticles = 1000000;
     g_ParticleSystem.init(psInfo);
     
+    // Init offscreen preview resources
+    VkDescriptorSetLayout descLayout = g_ParticleSystem.getDescriptorSetLayout();
+    initOffscreenResources(g_Device, g_PhysicalDevice, descLayout);
+    
     vkDestroyCommandPool(g_Device, tempPool, nullptr);
 
     // Load Fonts
@@ -564,9 +917,6 @@ int main(int, char**)
     // Our state
     ImVec4 clear_color = ImVec4(0.01f, 0.02f, 0.05f, 1.00f);
     
-    // Sim state
-    bool relativistic_effects = false;
-
     // Main loop
     while (!glfwWindowShouldClose(window))
     {
@@ -595,46 +945,126 @@ int main(int, char**)
 
         // Space-Time Simulation Settings Window
         {
-            ImGui::Begin("Simulation Parameters");
+            ImGui::SetNextWindowSizeConstraints(ImVec2(280, 400), ImVec2(500, 800));
+            ImGui::Begin("SIM CONTROL", nullptr, ImGuiWindowFlags_NoCollapse);
 
-            ImGui::Text("Space-Time Configuration");
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("PHYSICS");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::SliderFloat("Time Scale", &g_TimeScale, 0.0f, 10.0f, "%.2fx");
+            ImGui::SliderFloat("Gravity (G)", &g_Gravity, 0.0f, 100.0f, "%.1f");
+            ImGui::Checkbox("Relativistic Effects", &g_Relativistic);
+
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("SCENE");
+            ImGui::PopStyleColor();
             ImGui::Separator();
             
-            ImGui::SliderFloat("Time Scale", &g_TimeScale, 0.0f, 10.0f);
-            ImGui::SliderFloat("Gravity (G)", &g_Gravity, 0.0f, 100.0f);
-            ImGui::Checkbox("Enable Relativistic Effects", &relativistic_effects);
-            
-            ImGui::Separator();
-            ImGui::Text("Rendering");
             ImGui::SliderInt("Particles", &g_ParticleCount, 0, 100000);
             ImGui::ColorEdit3("Background", (float*)&clear_color);
 
-            ImGui::Separator();
-            if (ImGui::Button("Spawn Spiral Galaxy")) {
+            ImGui::Spacing();
+            if (ImGui::Button("Spawn Galaxy", ImVec2(-1, 0))) {
                 vkDeviceWaitIdle(g_Device);
                 g_ParticleSystem.resetGalaxy();
-                g_ParticleCount = 100000; // default to a good amount when spawning a galaxy
+                g_ParticleCount = 100000;
             }
-            if (ImGui::Button("Clear All Particles")) {
+            if (ImGui::Button("Gas Cloud (500 H)", ImVec2(-1, 0))) {
+                g_BatchSpawnCount = 500;
+            }
+            if (ImGui::Button("Clear All", ImVec2(-1, 0))) {
                 vkDeviceWaitIdle(g_Device);
                 g_ParticleCount = 0;
             }
-            if (ImGui::Button("Stop All Motion")) {
+
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("TOOLS");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+
+            ImGui::Checkbox("Left-Click Spawn", &g_SpawnMode);
+            if (g_SpawnMode) {
+                ImGui::Indent();
+                ImGui::SliderFloat("Spawn Mass", &g_SpawnMass, 1.0f, 10000.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
+                ImGui::SliderFloat("Vel X", &g_SpawnVelX, -50.0f, 50.0f);
+                ImGui::SliderFloat("Vel Y", &g_SpawnVelY, -50.0f, 50.0f);
+                ImGui::Unindent();
+            }
+
+            ImGui::Spacing();
+            if (ImGui::Button("Stop All Motion", ImVec2(-1, 0))) {
                 g_StopRequested = true;
             }
-            if (ImGui::Button("Spawn Gas Cloud (500 H particles)")) {
-                g_BatchSpawnCount = 500;
+
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.40f, 0.45f, 0.55f, 1.0f));
+            ImGui::Text("PERF: %.1f FPS", io.Framerate);
+            ImGui::PopStyleColor();
+            ImGui::End();
+        }
+
+        // Object Info Window
+        if (g_ShowInfoWindow && g_SelectedIndex >= 0) {
+            ImGui::SetNextWindowSize(ImVec2(380, 520), ImGuiCond_FirstUseEver);
+            ImGui::SetNextWindowSizeConstraints(ImVec2(300, 400), ImVec2(600, 800));
+            ImGui::Begin(("##OBJ_" + generateName(g_SelectedData.dat[1], g_SelectedData.dat[0])).c_str(), &g_ShowInfoWindow, ImGuiWindowFlags_NoSavedSettings);
+
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("%s", generateName(g_SelectedData.dat[1], g_SelectedData.dat[0]).c_str());
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+
+            // Preview image from offscreen camera
+            if (g_OffscreenDescSet) {
+                float previewSize = ImGui::GetContentRegionAvail().x;
+                previewSize = std::min(previewSize, 256.0f);
+                ImGui::Image(g_OffscreenDescSet, ImVec2(previewSize, previewSize * 0.75f));
+                
+                ImGui::Spacing();
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+                ImGui::Text("ORBIT CAMERA");
+                ImGui::PopStyleColor();
+                ImGui::Separator();
+                ImGui::SliderFloat("X##selX", &g_SelCamRotX, -3.14f, 3.14f, "%.2f rad");
+                ImGui::SliderFloat("Y##selY", &g_SelCamRotY, -3.14f, 3.14f, "%.2f rad");
+                ImGui::SliderFloat("Zoom##selZ", &g_SelCamZoom, 0.5f, 500.0f, "%.1f");
             }
 
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("PROPERTIES");
+            ImGui::PopStyleColor();
             ImGui::Separator();
-            ImGui::Text("Spawn Particle Tool");
-            ImGui::Checkbox("Enable Left-Click Spawning", &g_SpawnMode);
-            ImGui::SliderFloat("Spawn Mass", &g_SpawnMass, 1.0f, 10000.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
-            ImGui::SliderFloat("Spawn Vel X", &g_SpawnVelX, -50.0f, 50.0f);
-            ImGui::SliderFloat("Spawn Vel Y", &g_SpawnVelY, -50.0f, 50.0f);
-
+            
+            ImGui::Columns(2, "objProps", false);
+            ImGui::Text("Type"); ImGui::NextColumn();
+            ImGui::Text("%s", getTypeName(g_SelectedData.dat[0]).c_str()); ImGui::NextColumn();
+            ImGui::Text("Mass"); ImGui::NextColumn();
+            ImGui::Text("%s", formatMetricMass(g_SelectedData.pos[3]).c_str()); ImGui::NextColumn();
+            ImGui::Text("Velocity"); ImGui::NextColumn();
+            ImGui::Text("%s", formatVelocity(g_SelectedData.vel[0], g_SelectedData.vel[1], g_SelectedData.vel[2]).c_str()); ImGui::NextColumn();
+            ImGui::Text("Temperature"); ImGui::NextColumn();
+            ImGui::Text("%.0f K", g_SelectedData.dat[3]); ImGui::NextColumn();
+            ImGui::Text("Density"); ImGui::NextColumn();
+            ImGui::Text("%s", formatDensity(g_SelectedData.pos[3], g_SelectedData.dat[2]).c_str()); ImGui::NextColumn();
+            ImGui::Text("Radius"); ImGui::NextColumn();
+            ImGui::Text("%.2f u", g_SelectedData.dat[2]); ImGui::NextColumn();
+            ImGui::Columns(1);
+            
+            ImGui::Spacing();
             ImGui::Separator();
-            ImGui::Text("Performance: %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
+            if (ImGui::Button("Focus Camera", ImVec2(-1, 0))) {
+                g_CameraX = g_SelectedData.pos[0];
+                g_CameraY = g_SelectedData.pos[1];
+                g_CameraZoom = g_SelectedData.dat[2] * 10.0f + 10.0f;
+            }
+            if (ImGui::Button("Deselect", ImVec2(-1, 0))) {
+                g_SelectedIndex = -1;
+                g_ShowInfoWindow = false;
+            }
             ImGui::End();
         }
 
@@ -695,6 +1125,8 @@ int main(int, char**)
                 float viewY = ndcY * nearZ * tan(fovY * 0.5f);
                 glm::vec3 nearWorld = invView * glm::vec4(viewX, viewY, -nearZ, 1.0f);
                 glm::vec3 rayDir = glm::normalize(nearWorld - camPos);
+                g_MouseRayOrigin = camPos;
+                g_MouseRayDir = rayDir;
                 float t = -camPos.z / rayDir.z;
                 glm::vec3 worldPos = camPos + rayDir * t;
                 g_MouseX = worldPos.x;
@@ -703,6 +1135,8 @@ int main(int, char**)
                 
                 if (ImGui::IsMouseClicked(0) && g_SpawnMode) {
                     g_WantsToSpawn = true;
+                } else if (ImGui::IsMouseClicked(0) && !g_SpawnMode) {
+                    g_SelectRequested = true;
                 }
             } else {
                 g_MouseMass = 0.0f;
@@ -714,12 +1148,40 @@ int main(int, char**)
             wd->ClearValue.color.float32[3] = clear_color.w;
             FrameRender(wd, draw_data);
             FramePresent(wd);
+
+            if (g_SelectRequested && g_ParticleCount > 0) {
+                vkQueueWaitIdle(g_Queue);
+                float bestDist = 5.0f; // max selection distance
+                int bestIdx = -1;
+                for (int i = 0; i < g_ParticleCount; i++) {
+                    ParticleData pd = g_ParticleSystem.getParticle(i);
+                    if (pd.pos[3] <= 0.0f) continue;
+                    glm::vec3 pPos(pd.pos[0], pd.pos[1], pd.pos[2]);
+                    glm::vec3 diff = pPos - g_MouseRayOrigin;
+                    float proj = glm::dot(diff, g_MouseRayDir);
+                    float closestDist = glm::length(diff - g_MouseRayDir * proj);
+                    if (closestDist < bestDist) {
+                        bestDist = closestDist;
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx >= 0) {
+                    g_SelectedIndex = bestIdx;
+                    g_SelectedData = g_ParticleSystem.getParticle(bestIdx);
+                    g_ShowInfoWindow = true;
+                } else {
+                    g_SelectedIndex = -1;
+                    g_ShowInfoWindow = false;
+                }
+                g_SelectRequested = false;
+            }
         }
     }
 
     // Cleanup
     err = vkDeviceWaitIdle(g_Device);
     check_vk_result(err);
+    destroyOffscreenResources();
     g_ParticleSystem.cleanup();
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplGlfw_Shutdown();

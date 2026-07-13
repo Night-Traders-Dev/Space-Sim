@@ -1,0 +1,55 @@
+#version 450
+
+struct Particle {
+    vec4 position; // xyz = pos, w = mass
+    vec4 velocity; // xyz = vel, w = unused
+};
+
+struct QuadtreeNode {
+    vec2 centerOfMass;
+    float totalMass;
+    int particleIndex;
+    int childBase;
+    int parent;
+    int readyCount;
+    int pad;
+};
+
+layout(std140, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+layout(std430, binding = 1) buffer QuadtreeBuffer {
+    QuadtreeNode nodes[];
+};
+
+layout(std430, binding = 2) buffer CounterBuffer {
+    uint nodeCounter;
+};
+
+layout(push_constant) uniform Constants {
+    float dt;
+    float gravity;
+    float damping;
+    uint particleCount;
+    float mouseX;
+    float mouseY;
+    float mouseMass;
+    float rootCenterX;
+    float rootCenterY;
+    float rootHalfSize;
+    float relativistic;
+} constants;
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+    nodeCounter = 1; // Node 0 is root
+
+    nodes[0].centerOfMass = vec2(0.0);
+    nodes[0].totalMass = 0.0;
+    nodes[0].particleIndex = -1; // Empty leaf
+    nodes[0].childBase = -1;     // No children
+    nodes[0].parent = -1;        // No parent
+    nodes[0].readyCount = 0;
+}

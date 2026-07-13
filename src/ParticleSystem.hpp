@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 #include <vector>
+#include <string>
 
 struct ParticleSystemInitInfo {
     VkDevice device;
@@ -12,20 +13,37 @@ struct ParticleSystemInitInfo {
     uint32_t maxParticles;
 };
 
+struct ParticleData {
+    float pos[4];
+    float vel[4];
+    float dat[4];
+};
+
 class ParticleSystem {
 public:
     void init(const ParticleSystemInitInfo& info);
     void cleanup();
     
-    // Record compute commands (should be called outside of render pass)
-    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass, uint32_t stopFlag = 0);
+    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass, uint32_t stopFlag = 0, uint32_t relativisticFlag = 0);
     
-    // Record draw commands (should be called inside the main render pass)
     void render(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj);
+    void renderWithPipeline(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj, VkPipeline pipeline, VkPipelineLayout layout);
     void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom, const float* viewProj);
     void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float mass, float vx, float vy);
 
     void resetGalaxy();
+
+    // Readback for selection
+    void readParticles(VkCommandBuffer cmd, uint32_t count);
+    void copyParticleToStaging(VkCommandBuffer cmd, uint32_t index);
+    ParticleData getParticle(uint32_t index) const;
+    VkBuffer getStagingBuffer() const { return stagingBuffer; }
+    uint32_t getMaxParticles() const { return maxParticles; }
+
+    VkDescriptorSetLayout getDescriptorSetLayout() const { return descriptorSetLayout; }
+
+    // Pipeline creation helper
+    VkPipeline createGraphicsPipeline(VkRenderPass renderPass, VkPipelineLayout pipelineLayout);
 
 private:
     uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
@@ -39,11 +57,13 @@ private:
     VkCommandPool commandPool = VK_NULL_HANDLE;
 
     VkBuffer particleBuffer;
+    VkDeviceMemory particleBufferMemory;
     VkBuffer nodeBuffer;
     VkDeviceMemory nodeBufferMemory;
     VkBuffer counterBuffer;
     VkDeviceMemory counterBufferMemory;
-    VkDeviceMemory particleBufferMemory;
+    VkBuffer stagingBuffer;      // for CPU readback
+    VkDeviceMemory stagingBufferMemory;
 
     VkDescriptorSetLayout descriptorSetLayout;
     VkDescriptorPool descriptorPool;

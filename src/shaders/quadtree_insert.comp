@@ -1,0 +1,185 @@
+#version 450
+
+struct Particle {
+    vec4 position; // xyz = pos, w = mass
+    vec4 velocity; // xyz = vel, w = unused
+};
+
+struct QuadtreeNode {
+    vec2 centerOfMass;
+    float totalMass;
+    int particleIndex;
+    int childBase;
+    int parent;
+    int readyCount;
+    int pad;
+};
+
+layout(std140, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+layout(std430, binding = 1) coherent buffer QuadtreeBuffer {
+    QuadtreeNode nodes[];
+};
+
+layout(std430, binding = 2) buffer CounterBuffer {
+    uint nodeCounter;
+};
+
+layout(push_constant) uniform Constants {
+    float dt;
+    float gravity;
+    float damping;
+    uint particleCount;
+    float mouseX;
+    float mouseY;
+    float mouseMass;
+    float rootCenterX;
+    float rootCenterY;
+    float rootHalfSize;
+    float relativistic;
+} constants;
+
+#define BLOCK_SIZE 256
+layout(local_size_x = BLOCK_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= constants.particleCount) return;
+
+    vec4 pos = particles[index].position;
+    if (pos.w <= 0.0) return; // Ignore dead particles
+
+    int curr = 0; // Start at root
+    float centerX = constants.rootCenterX;
+    float centerY = constants.rootCenterY;
+    float halfSize = constants.rootHalfSize;
+    int depth = 0;
+    int retries = 0;
+
+    while (depth < 32) {
+        if (curr < 0 || curr >= 2000000) {
+            break;
+        }
+        int val = nodes[curr].particleIndex;
+
+        // Case 1: Empty leaf node
+        if (val == -1) {
+            int oldVal = atomicCompSwap(nodes[curr].particleIndex, -1, int(index));
+            if (oldVal == -1) {
+                // Successfully inserted particle!
+                break;
+            }
+            // Failed, re-evaluate node
+            continue;
+        }
+
+        // Case 2: Already an internal node
+        if (val == -2) {
+            int base = nodes[curr].childBase;
+            if (base == -1) {
+                retries++;
+                if (retries >= 1000) {
+                    break;
+                }
+                // Backoff to let lock-holding thread progress
+                for (int delay = 0; delay < retries * 4; delay++) {
+                    // spin
+                }
+                curr = 0;
+                centerX = constants.rootCenterX;
+                centerY = constants.rootCenterY;
+                halfSize = constants.rootHalfSize;
+                depth = 0;
+                continue;
+            }
+
+            int quad = (pos.x >= centerX ? 1 : 0) + (pos.y >= centerY ? 2 : 0);
+            curr = base + quad;
+
+            halfSize *= 0.5;
+            centerX += (pos.x >= centerX ? halfSize : -halfSize);
+            centerY += (pos.y >= centerY ? halfSize : -halfSize);
+            depth++;
+            if (depth >= 32) {
+                if (curr >= 0 && curr < 2000000) {
+                    int oldVal = atomicCompSwap(nodes[curr].particleIndex, -1, int(index));
+                    if (oldVal == -1) {
+                        nodes[curr].childBase = -1;
+                    } else if (oldVal >= 0) {
+                        int next = atomicExchange(nodes[curr].childBase, int(index));
+                        particles[index].velocity.w = intBitsToFloat(next);
+                    }
+                }
+                break;
+            }
+            continue;
+        }
+
+        // Case 3: Occupied leaf node (val >= 0)
+        if (val >= 0) {
+            // Attempt to split by changing leaf to internal (-2)
+            int oldVal = atomicCompSwap(nodes[curr].particleIndex, val, -2);
+            if (oldVal == val) {
+                // We locked the node! Allocate 4 children
+                uint newBase = atomicAdd(nodeCounter, 4);
+
+                if (newBase + 3 < 2000000) {
+                    // Initialize children
+                    for (int q = 0; q < 4; q++) {
+                        nodes[newBase + q].centerOfMass = vec2(0.0);
+                        nodes[newBase + q].totalMass = 0.0;
+                        nodes[newBase + q].particleIndex = -1;
+                        nodes[newBase + q].childBase = -1;
+                        nodes[newBase + q].parent = curr;
+                        nodes[newBase + q].readyCount = 0;
+                    }
+
+                    // Insert the old particle (val) into the correct child
+                    vec4 oldPos = particles[val].position;
+                    int oldQuad = (oldPos.x >= centerX ? 1 : 0) + (oldPos.y >= centerY ? 2 : 0);
+                    nodes[newBase + oldQuad].particleIndex = val;
+
+                    // Publish childBase
+                    memoryBarrierBuffer();
+                    nodes[curr].childBase = int(newBase);
+
+                    // Descend into the correct child for our particle
+                    int quad = (pos.x >= centerX ? 1 : 0) + (pos.y >= centerY ? 2 : 0);
+                    curr = int(newBase) + quad;
+
+                    halfSize *= 0.5;
+                    centerX += (pos.x >= centerX ? halfSize : -halfSize);
+                    centerY += (pos.y >= centerY ? halfSize : -halfSize);
+                    depth++;
+                    if (depth >= 32) {
+                        int oldVal2 = atomicCompSwap(nodes[curr].particleIndex, -1, int(index));
+                        if (oldVal2 == -1) {
+                            nodes[curr].childBase = -1;
+                        } else if (oldVal2 >= 0) {
+                            int next = atomicExchange(nodes[curr].childBase, int(index));
+                            particles[index].velocity.w = intBitsToFloat(next);
+                        }
+                        break;
+                    }
+                } else {
+                    // Node pool exhausted! Revert node lock and stop.
+                    atomicMin(nodeCounter, 2000000u);
+                    for (uint q = 0; q < 4; q++) {
+                        uint idx = newBase + q;
+                        if (idx < 2000000u) {
+                            nodes[idx].parent = -1;
+                            nodes[idx].particleIndex = -2;
+                            nodes[idx].totalMass = 0.0;
+                            nodes[idx].readyCount = 999;
+                        }
+                    }
+                    nodes[curr].particleIndex = val;
+                    break;
+                }
+            }
+            continue;
+        }
+    }
+}

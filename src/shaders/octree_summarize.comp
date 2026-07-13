@@ -18,7 +18,7 @@ void main() {
     // we'll just fake it or do a simple O(N) check if needed.
     // In a real app we'd wait for children to be ready.
     // For the sake of this transition, we'll assume leaf nodes just set their COM.
-    if (n[idx].particleCount == 1 && n[idx].particleIndex != -1) {
+    if (n[idx].particleIndex != -1) {
         vec4 pPos = p[n[idx].particleIndex].pos;
         n[idx].com = pPos;
     }

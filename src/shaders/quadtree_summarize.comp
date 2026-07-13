@@ -1,0 +1,116 @@
+#version 450
+
+struct Particle {
+    vec4 position; // xyz = pos, w = mass
+    vec4 velocity; // xyz = vel, w = unused
+};
+
+struct QuadtreeNode {
+    vec2 centerOfMass;
+    float totalMass;
+    int particleIndex;
+    int childBase;
+    int parent;
+    int readyCount;
+    int pad;
+};
+
+layout(std140, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+layout(std430, binding = 1) coherent buffer QuadtreeBuffer {
+    QuadtreeNode nodes[];
+};
+
+layout(std430, binding = 2) buffer CounterBuffer {
+    uint nodeCounter;
+};
+
+layout(push_constant) uniform Constants {
+    float dt;
+    float gravity;
+    float damping;
+    uint particleCount;
+    float mouseX;
+    float mouseY;
+    float mouseMass;
+    float rootCenterX;
+    float rootCenterY;
+    float rootHalfSize;
+    float relativistic;
+} constants;
+
+#define BLOCK_SIZE 256
+layout(local_size_x = BLOCK_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+void main() {
+    uint nodeIdx = gl_GlobalInvocationID.x;
+    if (nodeIdx >= 2000000) return;
+    if (nodeIdx == 0) return; // Root processed at the end of propagation
+    if (nodeIdx >= nodeCounter) return;
+
+    int partIdx = nodes[nodeIdx].particleIndex;
+
+    // Only leaf nodes initiate the bottom-up propagation
+    if (partIdx >= -1) {
+        if (partIdx >= 0) {
+            // Leaf node with particle
+            float sumMass = particles[partIdx].position.w;
+            vec2 sumCoM = particles[partIdx].position.xy * sumMass;
+
+            int next = nodes[nodeIdx].childBase;
+            while (next >= 0) {
+                float m = particles[next].position.w;
+                sumMass += m;
+                sumCoM += particles[next].position.xy * m;
+                next = floatBitsToInt(particles[next].velocity.w);
+            }
+
+            nodes[nodeIdx].totalMass = sumMass;
+            nodes[nodeIdx].centerOfMass = (sumMass > 0.0) ? (sumCoM / sumMass) : vec2(0.0);
+        } else {
+            // Empty leaf node
+            nodes[nodeIdx].totalMass = 0.0;
+            nodes[nodeIdx].centerOfMass = vec2(0.0);
+        }
+
+        // Propagate up to parent
+        int curr = int(nodeIdx);
+        while (curr != 0) {
+            int currParent = nodes[curr].parent;
+            if (currParent < 0 || currParent >= 2000000) break;
+
+            // Ensure mass/centerOfMass writes are visible
+            memoryBarrierBuffer();
+
+            int ticket = atomicAdd(nodes[currParent].readyCount, 1);
+            if (ticket < 3) {
+                // Not the last child to finish; stop here
+                break;
+            }
+
+            // We are the 4th child to finish. Summarize the parent
+            int childBase = nodes[currParent].childBase;
+            float sumMass = 0.0;
+            vec2 sumCoM = vec2(0.0);
+
+            for (int q = 0; q < 4; q++) {
+                int childIdx = childBase + q;
+                if (childIdx >= 0 && childIdx < 2000000) {
+                    float m = nodes[childIdx].totalMass;
+                    if (m > 0.0) {
+                        sumMass += m;
+                        sumCoM += m * nodes[childIdx].centerOfMass;
+                    }
+                }
+            }
+
+            nodes[currParent].totalMass = sumMass;
+            nodes[currParent].centerOfMass = (sumMass > 0.0) ? (sumCoM / sumMass) : vec2(0.0);
+
+            // Move up to parent
+            curr = currParent;
+        }
+    }
+}

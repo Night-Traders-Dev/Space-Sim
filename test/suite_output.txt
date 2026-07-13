@@ -1,0 +1,472 @@
+.......................EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
+======================================================================
+ERROR: test_T1_TIMESCALE_ZERO (test_runner.Tier1FeatureCoverage.test_T1_TIMESCALE_ZERO)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 190, in test_T1_TIMESCALE_ZERO
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T1_VULKAN_VALIDATION (test_runner.Tier1FeatureCoverage.test_T1_VULKAN_VALIDATION)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 381, in test_T1_VULKAN_VALIDATION
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "5"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_GRAVITY_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_MAX)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 452, in test_T2_GRAVITY_MAX
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "5", "--gravity", "100.0"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_GRAVITY_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_NEGATIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 442, in test_T2_GRAVITY_NEGATIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_GRAVITY_OVER_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_GRAVITY_OVER_MAX)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 460, in test_T2_GRAVITY_OVER_MAX
+    exit_code_max, stdout_max, stderr_max = SpaceSimRunner.run_sim(["--headless", "5", "--gravity", "100.0"] + spawn_args)
+                                            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_HEADLESS_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_HEADLESS_NEGATIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 429, in test_T2_HEADLESS_NEGATIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "-5"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_HEADLESS_ZERO (test_runner.Tier2BoundaryCornerCases.test_T2_HEADLESS_ZERO)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 421, in test_T2_HEADLESS_ZERO
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "0"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_INVALID_ARGUMENT (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_ARGUMENT)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 629, in test_T2_INVALID_ARGUMENT
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--invalid-flag"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_INVALID_HEADLESS_VALUE (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_HEADLESS_VALUE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 639, in test_T2_INVALID_HEADLESS_VALUE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "abc"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_INVALID_PARTICLE_VALUE (test_runner.Tier2BoundaryCornerCases.test_T2_INVALID_PARTICLE_VALUE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 634, in test_T2_INVALID_PARTICLE_VALUE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "1", "--particles", "abc"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_MOUSE_EXTREME_COORDS (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_EXTREME_COORDS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 619, in test_T2_MOUSE_EXTREME_COORDS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_MOUSE_MAX_REPEL (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_MAX_REPEL)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 587, in test_T2_MOUSE_MAX_REPEL
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_MOUSE_OVER_MAX_REPEL (test_runner.Tier2BoundaryCornerCases.test_T2_MOUSE_OVER_MAX_REPEL)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 600, in test_T2_MOUSE_OVER_MAX_REPEL
+    exit_code_max, stdout_max, stderr_max = SpaceSimRunner.run_sim(["--headless", "5"] + spawn_args + ["--mouse", "0.0", "0.0", "-50000.0"])
+                                            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_PARTICLES_EMPTY (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_EMPTY)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 390, in test_T2_PARTICLES_EMPTY
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "1", "--particles", "0"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_PARTICLES_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_MAX)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 397, in test_T2_PARTICLES_MAX
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "1", "--particles", "1000000"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_PARTICLES_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_NEGATIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 405, in test_T2_PARTICLES_NEGATIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "1", "--particles", "-100"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_PARTICLES_OVER_LIMIT (test_runner.Tier2BoundaryCornerCases.test_T2_PARTICLES_OVER_LIMIT)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 414, in test_T2_PARTICLES_OVER_LIMIT
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "1", "--particles", "1000001"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_EXTREME_COORDS_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_EXTREME_COORDS_NEGATIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 573, in test_T2_SPAWN_EXTREME_COORDS_NEGATIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_EXTREME_COORDS_POSITIVE (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_EXTREME_COORDS_POSITIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 563, in test_T2_SPAWN_EXTREME_COORDS_POSITIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_MAX_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_MAX_MASS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 512, in test_T2_SPAWN_MAX_MASS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_MIN_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_MIN_MASS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 520, in test_T2_SPAWN_MIN_MASS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_OVER_MAX_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_OVER_MAX_MASS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 529, in test_T2_SPAWN_OVER_MAX_MASS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_SAME_COORDS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_SAME_COORDS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 551, in test_T2_SPAWN_SAME_COORDS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_SPAWN_UNDER_MIN_MASS (test_runner.Tier2BoundaryCornerCases.test_T2_SPAWN_UNDER_MIN_MASS)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 538, in test_T2_SPAWN_UNDER_MIN_MASS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_TIMESCALE_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_MAX)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 488, in test_T2_TIMESCALE_MAX
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "5", "--time-scale", "10.0"])
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_TIMESCALE_NEGATIVE (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_NEGATIVE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 478, in test_T2_TIMESCALE_NEGATIVE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T2_TIMESCALE_OVER_MAX (test_runner.Tier2BoundaryCornerCases.test_T2_TIMESCALE_OVER_MAX)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 496, in test_T2_TIMESCALE_OVER_MAX
+    exit_code_max, stdout_max, stderr_max = SpaceSimRunner.run_sim(["--headless", "5", "--time-scale", "10.0"] + spawn_args)
+                                            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T3_CLEAR_AND_SPAWN (test_runner.Tier3CrossFeature.test_T3_CLEAR_AND_SPAWN)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 661, in test_T3_CLEAR_AND_SPAWN
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T3_GALAXY_RELATIVISTIC_HIGH_GRAVITY (test_runner.Tier3CrossFeature.test_T3_GALAXY_RELATIVISTIC_HIGH_GRAVITY)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 680, in test_T3_GALAXY_RELATIVISTIC_HIGH_GRAVITY
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T3_GALAXY_WITH_MOUSE (test_runner.Tier3CrossFeature.test_T3_GALAXY_WITH_MOUSE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 649, in test_T3_GALAXY_WITH_MOUSE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T3_MAX_PARTICLES_WITH_MOUSE_AND_GRAVITY (test_runner.Tier3CrossFeature.test_T3_MAX_PARTICLES_WITH_MOUSE_AND_GRAVITY)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 704, in test_T3_MAX_PARTICLES_WITH_MOUSE_AND_GRAVITY
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T3_SPAWN_AT_MOUSE (test_runner.Tier3CrossFeature.test_T3_SPAWN_AT_MOUSE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 693, in test_T3_SPAWN_AT_MOUSE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T4_CHAOTIC_THREE_BODY (test_runner.Tier4RealWorld.test_T4_CHAOTIC_THREE_BODY)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 728, in test_T4_CHAOTIC_THREE_BODY
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args, timeout=30.0)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T4_GALAXY_STABILITY_100_FRAMES (test_runner.Tier4RealWorld.test_T4_GALAXY_STABILITY_100_FRAMES)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 715, in test_T4_GALAXY_STABILITY_100_FRAMES
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "100", "--galaxy"], timeout=45.0)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T4_HIGH_GRAVITY_COLLAPSE (test_runner.Tier4RealWorld.test_T4_HIGH_GRAVITY_COLLAPSE)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 752, in test_T4_HIGH_GRAVITY_COLLAPSE
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T4_HIGH_VELOCITY_DISPERSAL (test_runner.Tier4RealWorld.test_T4_HIGH_VELOCITY_DISPERSAL)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 774, in test_T4_HIGH_VELOCITY_DISPERSAL
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T4_MAX_PARTICLES_100_FRAMES (test_runner.Tier4RealWorld.test_T4_MAX_PARTICLES_100_FRAMES)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 740, in test_T4_MAX_PARTICLES_100_FRAMES
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(["--headless", "100", "--particles", "1000000"], timeout=60.0)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T5_IDENTICAL_COORDINATES_DROP (test_runner.Tier5AdversarialCoverageHardening.test_T5_IDENTICAL_COORDINATES_DROP)
+Adversarial Test 3: Identical Coordinates Tree Drop and MAC-Softening.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 886, in test_T5_IDENTICAL_COORDINATES_DROP
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T5_MASS_CONSERVATION_COLLISION (test_runner.Tier5AdversarialCoverageHardening.test_T5_MASS_CONSERVATION_COLLISION)
+Adversarial Test 2: Mass Conservation During Parallel Collisions.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 854, in test_T5_MASS_CONSERVATION_COLLISION
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T5_NAN_COORDINATE_PROPAGATION (test_runner.Tier5AdversarialCoverageHardening.test_T5_NAN_COORDINATE_PROPAGATION)
+Adversarial Test 5: NaN Coordinate Propagation.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 934, in test_T5_NAN_COORDINATE_PROPAGATION
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T5_QUADTREE_EXHAUSTION_STRESS (test_runner.Tier5AdversarialCoverageHardening.test_T5_QUADTREE_EXHAUSTION_STRESS)
+Adversarial Test 1: Node Pool Exhaustion Stress.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 821, in test_T5_QUADTREE_EXHAUSTION_STRESS
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args, timeout=60.0)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+======================================================================
+ERROR: test_T5_WARP_DEADLOCK_DENSE_SPAWN (test_runner.Tier5AdversarialCoverageHardening.test_T5_WARP_DEADLOCK_DENSE_SPAWN)
+Adversarial Test 4: Dense Cluster Warp Contention.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 915, in test_T5_WARP_DEADLOCK_DENSE_SPAWN
+    exit_code, stdout, stderr = SpaceSimRunner.run_sim(args, timeout=25.0)
+                                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/kraken/Devel/Space-Sim/test/test_runner.py", line 23, in run_sim
+    raise FileNotFoundError(f"SpaceSim binary not found at {BINARY_PATH}. Please build the project first.")
+FileNotFoundError: SpaceSim binary not found at /home/kraken/Devel/Space-Sim/build/SpaceSim. Please build the project first.
+
+----------------------------------------------------------------------
+Ran 65 tests in 30.682s
+
+FAILED (errors=42)
