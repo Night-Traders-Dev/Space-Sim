@@ -15,12 +15,7 @@ layout(push_constant) uniform Constants {
 } push;
 
 void main() {
-    float fov = radians(45.0);
-    float h = 2.0 * push.cz * tan(fov / 2.0);
-    float w = h * push.aspect;
-    vec2 worldPos = vec2((inUV.x * (w / 2.0)) + push.cx, -(inUV.y * (h / 2.0)) + push.cy);
-
-    
+    vec2 worldPos = inUV; // Already in world space from vertex shader
     vec2 mouseWorld = vec2(push.mouseX, push.mouseY);
     vec2 diff = worldPos - mouseWorld;
     float distSq = dot(diff, diff) + 0.1;
@@ -42,11 +37,7 @@ void main() {
     intensity = max(intensity, 1.0 - smoothstep(0.0, thickness, 1.0 - grid.x));
     intensity = max(intensity, 1.0 - smoothstep(0.0, thickness, 1.0 - grid.y));
     
-    // Falloff towards edges of the screen
-    float edgeDist = max(abs(inUV.x), abs(inUV.y));
-    float alpha = 1.0 - smoothstep(0.8, 1.0, edgeDist);
-    
     vec3 baseColor = mix(vec3(0.0, 0.3, 0.5), vec3(0.8, 0.1, 0.9), clamp(distortion, 0.0, 1.0));
     
-    outColor = vec4(baseColor * intensity * alpha, intensity * alpha * 0.5);
+    outColor = vec4(baseColor * intensity, intensity * 0.5);
 }

@@ -19,6 +19,7 @@
 #include "ParticleSystem.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <algorithm>
 #include <stdio.h>          // printf, fprintf
 #include <stdlib.h>         // abort
 #define GLFW_INCLUDE_NONE
@@ -56,9 +57,14 @@ float g_SpawnMass = 100.0f;
 float g_SpawnVelX = 0.0f;
 float g_SpawnVelY = 0.0f;
 bool g_WantsToSpawn = false;
+bool g_StopRequested = false;
+int g_BatchSpawnCount = 0;
+bool g_SpawnMode = false;
 float g_CameraX = 0.0f;
 float g_CameraY = 0.0f;
-float g_CameraZoom = 25.0f;
+float g_CameraZoom = 70.0f;
+float g_CameraRotX = 0.7f; // Tilted downward by default to show 3D depth
+float g_CameraRotY = 0.0f;
 static VkInstance               g_Instance = VK_NULL_HANDLE;
 static VkPhysicalDevice         g_PhysicalDevice = VK_NULL_HANDLE;
 static VkDevice                 g_Device = VK_NULL_HANDLE;
@@ -349,19 +355,39 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         check_vk_result(err);
     }
 
-    if (g_WantsToSpawn && g_ParticleCount < 100000) {
-        g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, g_MouseX, g_MouseY, g_SpawnMass, g_SpawnVelX, g_SpawnVelY);
-        g_ParticleCount++;
-        g_WantsToSpawn = false;
-        
-        VkMemoryBarrier updateBarrier = {};
-        updateBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-        updateBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        updateBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-        vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &updateBarrier, 0, nullptr, 0, nullptr);
+    if (g_BatchSpawnCount > 0 || g_WantsToSpawn) {
+        bool needsBarrier = false;
+        if (g_WantsToSpawn && g_ParticleCount < 100000) {
+            g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, g_MouseX, g_MouseY, g_SpawnMass, g_SpawnVelX, g_SpawnVelY);
+            g_ParticleCount++;
+            g_WantsToSpawn = false;
+            needsBarrier = true;
+        }
+        if (g_BatchSpawnCount > 0 && g_ParticleCount < 100000) {
+            int batch = std::min(g_BatchSpawnCount, 200);
+            for (int i = 0; i < batch && g_ParticleCount < 100000; i++) {
+                float angle = (float(i) / float(batch)) * 6.2831853f + (i % 3) * 2.094f;
+                float dist = (float(i % 10) + 1.0f) * 0.3f;
+                float gx = g_MouseX + cos(angle) * dist;
+                float gy = g_MouseY + sin(angle) * dist;
+                float gmass = 0.02f + ((float)(i % 7) * 0.01f);
+                g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, gx, gy, gmass, 0.0f, 0.0f);
+                g_ParticleCount++;
+            }
+            g_BatchSpawnCount -= batch;
+            needsBarrier = true;
+        }
+        if (needsBarrier) {
+            VkMemoryBarrier updateBarrier = {};
+            updateBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+            updateBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            updateBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+            vkCmdPipelineBarrier(fd->CommandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &updateBarrier, 0, nullptr, 0, nullptr);
+        }
     }
 
-    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseMass);
+    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseMass, g_StopRequested ? 1u : 0u);
+    g_StopRequested = false;
 
     VkMemoryBarrier memBarrier = {};
     memBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -381,10 +407,13 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         vkCmdBeginRenderPass(fd->CommandBuffer, &info, VK_SUBPASS_CONTENTS_INLINE);
     }
 
-    glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 1000.0f);
-    glm::mat4 view = glm::translate(glm::mat4(1.0f), glm::vec3(-g_CameraX, -g_CameraY, -g_CameraZoom));
+    glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 1e7f);
+    glm::mat4 view = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_CameraZoom));
+    view = glm::rotate(view, g_CameraRotX, glm::vec3(1.0f, 0.0f, 0.0f));
+    view = glm::rotate(view, g_CameraRotY, glm::vec3(0.0f, 1.0f, 0.0f));
+    view = glm::translate(view, glm::vec3(-g_CameraX, -g_CameraY, 0.0f));
     glm::mat4 viewProj = proj * view;
-    g_ParticleSystem.renderGrid(fd->CommandBuffer, g_MouseX, g_MouseY, g_MouseMass, (float)wd->Width / (float)wd->Height, g_CameraX, g_CameraY, g_CameraZoom);
+    g_ParticleSystem.renderGrid(fd->CommandBuffer, g_MouseX, g_MouseY, g_MouseMass, (float)wd->Width / (float)wd->Height, g_CameraX, g_CameraY, g_CameraZoom, &viewProj[0][0]);
     g_ParticleSystem.render(fd->CommandBuffer, g_ParticleCount, &viewProj[0][0]);
 
     // Record dear imgui primitives into command buffer
@@ -590,9 +619,16 @@ int main(int, char**)
                 vkDeviceWaitIdle(g_Device);
                 g_ParticleCount = 0;
             }
+            if (ImGui::Button("Stop All Motion")) {
+                g_StopRequested = true;
+            }
+            if (ImGui::Button("Spawn Gas Cloud (500 H particles)")) {
+                g_BatchSpawnCount = 500;
+            }
 
             ImGui::Separator();
-            ImGui::Text("Spawn Particle Tool (Left Click)");
+            ImGui::Text("Spawn Particle Tool");
+            ImGui::Checkbox("Enable Left-Click Spawning", &g_SpawnMode);
             ImGui::SliderFloat("Spawn Mass", &g_SpawnMass, 1.0f, 10000.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
             ImGui::SliderFloat("Spawn Vel X", &g_SpawnVelX, -50.0f, 50.0f);
             ImGui::SliderFloat("Spawn Vel Y", &g_SpawnVelY, -50.0f, 50.0f);
@@ -608,31 +644,64 @@ int main(int, char**)
         const bool is_minimized = (draw_data->DisplaySize.x <= 0.0f || draw_data->DisplaySize.y <= 0.0f);
         if (!is_minimized)
         {
+            if (!io.WantCaptureKeyboard) {
+                float moveSpeed = 0.5f * (g_CameraZoom / 25.0f);
+                if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) moveSpeed *= 3.0f;
+                if (ImGui::IsKeyDown(ImGuiKey_W)) g_CameraY -= moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_S)) g_CameraY += moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_A)) g_CameraX -= moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_D)) g_CameraX += moveSpeed;
+                
+                if (ImGui::IsKeyDown(ImGuiKey_Q)) {
+                    g_CameraZoom += moveSpeed * 2.0f;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_E)) {
+                    g_CameraZoom -= moveSpeed * 2.0f;
+                    if (g_CameraZoom < 0.001f) g_CameraZoom = 0.001f;
+                }
+            }
+
             if (!io.WantCaptureMouse) {
                 // Camera Zoom
                 if (io.MouseWheel != 0.0f) {
                     g_CameraZoom -= io.MouseWheel * 2.0f;
-                    if (g_CameraZoom < 1.0f) g_CameraZoom = 1.0f;
-                    if (g_CameraZoom > 200.0f) g_CameraZoom = 200.0f;
+                    if (g_CameraZoom < 0.001f) g_CameraZoom = 0.001f;
                 }
                 
                 // Camera Pan
-                if (ImGui::IsMouseDragging(2)) { // Middle click drag
+                if (ImGui::IsMouseDragging(2) || (ImGui::IsMouseDragging(0) && !g_SpawnMode)) { // Middle click or Left click drag
                     g_CameraX -= io.MouseDelta.x * 0.01f * (g_CameraZoom / 25.0f);
-                    g_CameraY -= io.MouseDelta.y * 0.01f * (g_CameraZoom / 25.0f);
+                    g_CameraY += io.MouseDelta.y * 0.01f * (g_CameraZoom / 25.0f);
+                }
+                
+                // Camera Orbit
+                if (ImGui::IsMouseDragging(1)) { // Right click drag
+                    g_CameraRotY += io.MouseDelta.x * 0.01f;
+                    g_CameraRotX += io.MouseDelta.y * 0.01f;
                 }
 
-                float mouseWorldX = (io.MousePos.x / (float)wd->Width) * 2.0f - 1.0f;
-                float mouseWorldY = -((io.MousePos.y / (float)wd->Height) * 2.0f - 1.0f); // Invert Y to match Vulkan proj flip
+                glm::mat4 viewM = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_CameraZoom));
+                viewM = glm::rotate(viewM, g_CameraRotX, glm::vec3(1.0f, 0.0f, 0.0f));
+                viewM = glm::rotate(viewM, g_CameraRotY, glm::vec3(0.0f, 1.0f, 0.0f));
+                viewM = glm::translate(viewM, glm::vec3(-g_CameraX, -g_CameraY, 0.0f));
+                glm::mat4 invView = glm::inverse(viewM);
+                glm::vec3 camPos = invView * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+                float ndcX = (io.MousePos.x / (float)wd->Width) * 2.0f - 1.0f;
+                float ndcY = 1.0f - (io.MousePos.y / (float)wd->Height) * 2.0f;
+                float fovY = glm::radians(45.0f);
                 float aspect = (float)wd->Width / (float)wd->Height;
-                float fov = 45.0f * (3.1415926535f / 180.0f);
-                float h = 2.0f * g_CameraZoom * tan(fov / 2.0f);
-                float w = h * aspect;
-                g_MouseX = (mouseWorldX * (w / 2.0f)) + g_CameraX;
-                g_MouseY = (mouseWorldY * (h / 2.0f)) + g_CameraY;
-                g_MouseMass = io.MouseDown[1] ? -50000.0f : 0.0f; // Right click repel only, left click now spawns
+                float nearZ = 0.1f;
+                float viewX = ndcX * nearZ * tan(fovY * 0.5f) * aspect;
+                float viewY = ndcY * nearZ * tan(fovY * 0.5f);
+                glm::vec3 nearWorld = invView * glm::vec4(viewX, viewY, -nearZ, 1.0f);
+                glm::vec3 rayDir = glm::normalize(nearWorld - camPos);
+                float t = -camPos.z / rayDir.z;
+                glm::vec3 worldPos = camPos + rayDir * t;
+                g_MouseX = worldPos.x;
+                g_MouseY = worldPos.y;
+                g_MouseMass = ImGui::IsKeyDown(ImGuiKey_Space) ? -50000.0f : 0.0f; // Spacebar to repel
                 
-                if (ImGui::IsMouseClicked(0)) {
+                if (ImGui::IsMouseClicked(0) && g_SpawnMode) {
                     g_WantsToSpawn = true;
                 }
             } else {

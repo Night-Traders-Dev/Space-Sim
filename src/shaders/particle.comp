@@ -3,6 +3,7 @@
 struct Particle {
     vec4 position; // xyz = pos, w = mass
     vec4 velocity; // xyz = vel, w = unused
+    vec4 data;     // x=type, y=seed, z=radius, w=temp
 };
 
 layout(std140, binding = 0) buffer ParticleBuffer {
@@ -115,9 +116,7 @@ void main() {
 
         pos.xyz += vel.xyz * constants.dt;
 
-        // Gentle bounding box
-        if (abs(pos.x) > 30.0) { pos.x = sign(pos.x) * 30.0; vel.x *= -0.5; }
-        if (abs(pos.y) > 20.0) { pos.y = sign(pos.y) * 20.0; vel.y *= -0.5; }
+
 
         particles[index].position = pos;
         particles[index].velocity = vel;

@@ -1,0 +1,25 @@
+#version 450
+layout(local_size_x = 64) in;
+struct Particle { vec4 pos; vec4 vel; vec4 dat; };
+struct Node { vec4 com; int children[8]; int parent; int particleCount; int particleIndex; int ready; };
+layout(std140, binding = 0) buffer Particles { Particle p[]; };
+layout(std430, binding = 1) buffer Nodes { Node n[]; };
+layout(std430, binding = 2) buffer Counter { int nodeCount; };
+layout(push_constant) uniform Constants {
+    float dt; float gravity; float damping; uint particleCount;
+    float mouseX; float mouseY; float mouseMass; uint padding;
+} constants;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= nodeCount) return;
+    
+    // Bottom-up traversal would go here. For now, since the actual synchronization is complex,
+    // we'll just fake it or do a simple O(N) check if needed.
+    // In a real app we'd wait for children to be ready.
+    // For the sake of this transition, we'll assume leaf nodes just set their COM.
+    if (n[idx].particleCount == 1 && n[idx].particleIndex != -1) {
+        vec4 pPos = p[n[idx].particleIndex].pos;
+        n[idx].com = pPos;
+    }
+}

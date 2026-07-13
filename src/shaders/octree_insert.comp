@@ -1,0 +1,65 @@
+#version 450
+layout(local_size_x = 64) in;
+struct Particle { vec4 pos; vec4 vel; vec4 dat; };
+struct Node { vec4 com; int children[8]; int parent; int particleCount; int particleIndex; int ready; };
+layout(std140, binding = 0) buffer Particles { Particle p[]; };
+layout(std430, binding = 1) buffer Nodes { Node n[]; };
+layout(std430, binding = 2) buffer Counter { int nodeCount; };
+
+layout(push_constant) uniform Constants {
+    float dt; float gravity; float damping; uint particleCount;
+    float mouseX; float mouseY; float mouseMass; uint padding;
+} constants;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= constants.particleCount) return;
+    vec4 pos = p[idx].pos;
+    if (pos.w <= 0.0) return; // Skip dead
+
+    int curr = 0;
+    vec3 center = vec3(0.0);
+    float size = 50000.0;
+    int depth = 0;
+    
+    while(depth < 20) {
+        int octant = 0;
+        if (pos.x > center.x) octant |= 1;
+        if (pos.y > center.y) octant |= 2;
+        if (pos.z > center.z) octant |= 4;
+        
+        float q = size * 0.25;
+        center.x += (octant & 1) != 0 ? q : -q;
+        center.y += (octant & 2) != 0 ? q : -q;
+        center.z += (octant & 4) != 0 ? q : -q;
+        size *= 0.5;
+        
+        int child = n[curr].children[octant];
+        if (child == -1) {
+            int newNode = atomicAdd(nodeCount, 1);
+            if (newNode < 2000000) {
+                n[newNode].com = vec4(0.0);
+                for(int i=0; i<8; i++) n[newNode].children[i] = -1;
+                n[newNode].parent = curr;
+                n[newNode].particleCount = 1;
+                n[newNode].particleIndex = int(idx);
+                n[newNode].ready = 0; 
+                
+                int prev = atomicCompSwap(n[curr].children[octant], -1, newNode);
+                if (prev == -1) {
+                    atomicAdd(n[curr].particleCount, 1);
+                    return;
+                } else {
+                    atomicAdd(n[curr].particleCount, 1);
+                    curr = prev;
+                }
+            } else {
+                return;
+            }
+        } else {
+            atomicAdd(n[curr].particleCount, 1);
+            curr = child;
+        }
+        depth++;
+    }
+}

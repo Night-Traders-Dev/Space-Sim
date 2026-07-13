@@ -18,11 +18,11 @@ public:
     void cleanup();
     
     // Record compute commands (should be called outside of render pass)
-    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass);
+    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass, uint32_t stopFlag = 0);
     
     // Record draw commands (should be called inside the main render pass)
     void render(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj);
-    void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom);
+    void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom, const float* viewProj);
     void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float mass, float vx, float vy);
 
     void resetGalaxy();
@@ -39,6 +39,10 @@ private:
     VkCommandPool commandPool = VK_NULL_HANDLE;
 
     VkBuffer particleBuffer;
+    VkBuffer nodeBuffer;
+    VkDeviceMemory nodeBufferMemory;
+    VkBuffer counterBuffer;
+    VkDeviceMemory counterBufferMemory;
     VkDeviceMemory particleBufferMemory;
 
     VkDescriptorSetLayout descriptorSetLayout;
@@ -47,6 +51,10 @@ private:
 
     VkPipelineLayout computePipelineLayout;
     VkPipeline computePipeline;
+    VkPipeline computePipelineReset;
+    VkPipeline computePipelineInsert;
+    VkPipeline computePipelineSummarize;
+    VkPipeline computePipelineBH;
 
     VkPipelineLayout graphicsPipelineLayout;
     VkPipeline graphicsPipeline;

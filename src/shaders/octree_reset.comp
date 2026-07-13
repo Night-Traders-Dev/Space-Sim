@@ -1,0 +1,14 @@
+#version 450
+layout(local_size_x = 1) in;
+struct Node { vec4 com; int children[8]; int parent; int particleCount; int particleIndex; int ready; };
+layout(std430, binding = 1) buffer Nodes { Node n[]; };
+layout(std430, binding = 2) buffer Counter { int nodeCount; };
+void main() {
+    nodeCount = 1;
+    n[0].com = vec4(0.0);
+    for(int i=0; i<8; i++) n[0].children[i] = -1;
+    n[0].parent = -1;
+    n[0].particleCount = 0;
+    n[0].particleIndex = -1;
+    n[0].ready = 0;
+}
