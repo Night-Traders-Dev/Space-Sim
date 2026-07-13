@@ -4,7 +4,12 @@
 ![C++](https://img.shields.io/badge/C++-20-blue?style=for-the-badge&logo=c%2B%2B)
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-A high-performance, GPU-accelerated space N-body simulation sandbox with realistic gas dynamics, procedural celestial rendering, and star formation. Built with C++20, Vulkan 1.3, and Dear ImGui.
+A high-performance, GPU-accelerated 3D space N-body simulation sandbox with curved spacetime visualization, gravitational waves, time dilation, and procedural celestial rendering. Built with C++20, Vulkan 1.3, and Dear ImGui.
+
+## Documentation
+
+- [**PHYSICS.md**](docs/PHYSICS.md) — Detailed formulas for gravity, time dilation, gravitational waves, and spacetime curvature
+- [**ARCHITECTURE.md**](docs/ARCHITECTURE.md) — Code architecture, shader pipeline, and component overview
 
 ## Features
 
@@ -14,7 +19,6 @@ A high-performance, GPU-accelerated space N-body simulation sandbox with realist
 - **Hydrogen self-gravity**: Extra gravitational attraction between hydrogen particles simulates molecular cloud collapse
 - **Star formation**: Hydrogen gas that accumulates enough mass under self-gravity ignites into a star
 - **Gas coalescence**: Nearby hydrogen particles merge, feeding mass into protostars
-- **Gas cloud spawning**: "Spawn Gas Cloud" button creates 500 hydrogen particles at the mouse cursor
 
 ### Celestial Object Classification
 Objects are classified by mass with procedural visual rendering:
@@ -31,6 +35,8 @@ Objects are classified by mass with procedural visual rendering:
 
 ### Physics Engine
 - **Barnes-Hut tree**: O(N log N) gravity approximation via GPU octree
+- **Gravitational time dilation**: Proper-time scaling based on gravitational potential
+- **Gravitational waves**: Quadrupole-approximation energy loss in tight orbits
 - **General Relativity**: 1/r⁴ correction term near supermassive bodies
 - **Roche limit**: Small bodies fragment near massive objects
 - **Collision physics**: Mass-dependent merging (absorb lighter) and fragmentation (similar-mass breakup)
@@ -39,11 +45,19 @@ Objects are classified by mass with procedural visual rendering:
 
 ### Interactive Sandbox
 - Spawn spiral galaxies or hydrogen gas clouds
-- Left-click particle spawning with configurable mass and velocity
+- Left-click particle spawning with configurable mass (Earth/Solar/Jupiter/kg) and 3D velocity
 - Spacebar repulsion force
 - Real-time time scale and gravity controls
-- Free camera: WASD pan, Q/E zoom, right-click orbit
+- **OrbitCamera**: True 3D camera with WASD local-frame movement, right-drag orbit, middle-drag pan
+- **Focus Camera**: Toggle continuous tracking of selected objects
 - "Stop All Motion" freezes all particles instantly
+- **Empty default scene**: Start with a clean slate and spawn what you want
+
+### Spacetime Visualization
+- **3D grid**: 48×48 wireframe mesh with vertical pillars showing gravitational deformation
+- **Gravitational wave visualization**: Animated ripple rings radiating outward
+- **Time dilation display**: Red-tinted grid overlay where time slows down
+- **Color-coded curvature**: Blue (shallow) → red (deep) gradient
 
 ### Procedural Rendering
 - Every object type has a unique procedural fragment shader texture
@@ -52,7 +66,6 @@ Objects are classified by mass with procedural visual rendering:
 - Moons: Multi-crater system on procedural terrain
 - Gas: Diffuse nebula structures with element emission colors
 - Velocity Doppler shift overlay on all objects
-- Gravitational lensing grid background
 
 ## Build Instructions
 
@@ -69,29 +82,36 @@ Requires CMake, Vulkan SDK 1.3+, and a C++20 compiler.
 
 | Input | Action |
 |---|---|
-| W / S | Pan camera forward / backward |
-| A / D | Pan camera left / right |
+| W / S | Move camera forward / backward |
+| A / D | Move camera left / right |
+| R / F | Move camera up / down |
 | Q / E | Zoom out / in |
 | Mouse wheel | Zoom in / out |
-| Left drag | Pan camera |
-| Right drag | Orbit camera |
+| Right drag | Orbit camera around target |
+| Middle drag | Pan camera |
 | Left click (spawn mode) | Spawn particle |
+| Left click (normal mode) | Select particle |
+| Left drag (normal mode) | Pan camera |
 | Space (hold) | Repel particles |
 
 ## UI Panel
 
-- **Time Scale**: Slow down or speed up simulation (0–10x)
+- **Time Scale**: Slow down or speed up simulation (0–10×)
 - **Gravity (G)**: Adjust gravitational constant
 - **Relativistic Effects**: Toggle GR corrections
-- **Spawn Spiral Galaxy**: Reset to galaxy with black hole
+- **GW Visualization**: Toggle gravitational wave ripple display
+- **Show Grid**: Toggle spacetime curvature grid
+- **Spawn Spiral Galaxy**: Reset to spiral galaxy with central black hole
 - **Stop All Motion**: Freeze all particle velocities
 - **Spawn Gas Cloud**: Create 500 hydrogen particles at cursor
-- **Spawn Particle Tool**: Enable click-to-spawn with custom mass/velocity
+- **Spawn Particle Tool**: Enable click-to-spawn with custom mass/velocity (supports Earth/Solar/Jupiter/kg units)
+- **Focus Camera**: Follow selected object continuously
+- **Selected Object Info**: Real-time mass, radius, velocity, time dilation display
 
 ## Architecture
 
 - C++ host code handles Vulkan setup, ImGui UI, camera, and particle spawning
-- GPU compute shaders handle all physics: octree construction, Barnes-Hut traversal, gas dynamics, star formation
+- GPU compute shaders handle all physics: octree construction, Barnes-Hut traversal, gas dynamics, star formation, time dilation, gravitational wave energy loss
 - GPU vertex/fragment shaders handle procedural rendering of each celestial object type
 - All particle data lives in a single GPU SSBO (up to 1,000,000 particles × 48 bytes each)
 
@@ -100,6 +120,17 @@ Requires CMake, Vulkan SDK 1.3+, and a C++20 compiler.
 1. `octree_reset.comp` — Reset octree root node
 2. `octree_insert.comp` — Insert all particles into octree
 3. `octree_summarize.comp` — Bottom-up center-of-mass summary
-4. `particle_bh.comp` — Barnes-Hut gravity + gas physics + type classification
+4. `particle_bh.comp` — Barnes-Hut gravity + gas physics + time dilation + gravitational wave loss
 5. `particle.vert` / `particle.frag` — Procedural point sprite rendering
-6. `grid.vert` / `grid.frag` — Camera-relative grid with gravitational lensing
+6. `grid.vert` / `grid.frag` — Spacetime curvature grid with gravitational deformation
+
+### Key Source Files
+
+| File | Purpose |
+|---|---|
+| `src/main.cpp` | Application loop, UI, camera controls, rendering orchestration |
+| `src/Camera.hpp` / `src/Camera.cpp` | OrbitCamera: 3D orbit, local-frame movement, ray projection |
+| `src/ParticleSystem.hpp` / `src/ParticleSystem.cpp` | Particle management, Vulkan resources, pipelines, spawning |
+| `src/shaders/particle_bh.comp` | Main physics compute shader (gravity, time dilation, GW, classification) |
+| `src/shaders/grid.vert` | Grid vertex shader (deformation, GW ripples, time dilation coloring) |
+| `src/shaders/grid.frag` | Grid fragment shader (color gradient, red tint overlay) |

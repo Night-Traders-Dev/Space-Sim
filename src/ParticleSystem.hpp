@@ -28,8 +28,9 @@ public:
     
     void render(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj);
     void renderWithPipeline(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj, VkPipeline pipeline, VkPipelineLayout layout);
-    void renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom, const float* viewProj);
-    void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float mass, float vx, float vy);
+    void renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZoom);
+    void setGridVertexCount(uint32_t n) { gridVertexCount = n; }
+    void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float z, float mass, float vx, float vy, float vz);
 
     void resetGalaxy();
 
@@ -81,4 +82,5 @@ private:
 
     VkPipelineLayout gridPipelineLayout;
     VkPipeline gridPipeline;
+    uint32_t gridVertexCount = 0;
 };

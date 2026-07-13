@@ -204,12 +204,30 @@ void main() {
 
     vec4 dat = vec4(type, seed, radius, temperature);
 
-    // Integration step
-    vel.xyz += acceleration * constants.dt;
+    // Gravitational Wave energy loss (quadrupole approximation: dE/dt ~ -|a|^2)
+    float localPot = length(acceleration);
+    float gwLoss = 1.0 - min(localPot * localPot * 1e-6, 0.1);
+    vel.xyz *= gwLoss;
+
+    // Time dilation: proper time runs slower near massive objects
+    float timeDilation = 1.0;
+    int tdLimit = min(nodeCount, 500);
+    float sumPot = 0.0;
+    for(int j=1; j<tdLimit; j++) {
+        if (n[j].particleIndex == -1 || n[j].com.w <= 0.0) continue;
+        vec3 d = n[j].com.xyz - pos.xyz;
+        float r = length(d) + 1.0;
+        sumPot += n[j].com.w / r;
+    }
+    timeDilation = sqrt(max(1.0 - min(sumPot * 0.001, 0.99), 0.01));
+
+    // Integration step with time dilation
+    float dtEff = constants.dt * timeDilation;
+    vel.xyz += acceleration * dtEff;
     vel.xyz *= constants.damping;
     float speed = length(vel.xyz);
     if (speed > 5000.0) vel.xyz = (vel.xyz / speed) * 5000.0;
-    pos.xyz += vel.xyz * constants.dt;
+    pos.xyz += vel.xyz * dtEff;
 
     p[idx].pos = pos;
     p[idx].vel = vel;

@@ -17,6 +17,7 @@
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_vulkan.h"
 #include "ParticleSystem.hpp"
+#include "Camera.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
@@ -49,23 +50,28 @@ static VkAllocationCallbacks*   g_Allocator = nullptr;
 ParticleSystem g_ParticleSystem;
 float g_TimeScale = 1.0f;
 float g_Gravity = 9.81f;
-int g_ParticleCount = 10000;
+int g_ParticleCount = 0;
+bool g_ShowGrid = true;
+bool g_GWVisualization = false;
+float g_SimTime = 0.0f;
 float g_MouseX = 0.0f;
 float g_MouseY = 0.0f;
+float g_MouseZ = 0.0f;
 float g_MouseMass = 0.0f;
 float g_SpawnMass = 100.0f;
 float g_SpawnVelX = 0.0f;
 float g_SpawnVelY = 0.0f;
+float g_SpawnVelZ = 0.0f;
 bool g_WantsToSpawn = false;
 bool g_StopRequested = false;
 int g_BatchSpawnCount = 0;
 bool g_SpawnMode = false;
+float g_SpawnMassInput = 100.0f;
+int g_SpawnUnit = 0;
+bool g_FollowObject = false;
 bool g_Relativistic = false;
-float g_CameraX = 0.0f;
-float g_CameraY = 0.0f;
-float g_CameraZoom = 70.0f;
-float g_CameraRotX = 0.7f;
-float g_CameraRotY = 0.0f;
+OrbitCamera g_Camera;
+glm::vec3 g_MouseWorld(0.0f);
 
 // Selection
 int g_SelectedIndex = -1;
@@ -369,9 +375,17 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         err = vkWaitForFences(g_Device, 1, &fd->Fence, VK_TRUE, UINT64_MAX);
         check_vk_result(err);
 
+        g_SimTime += 0.016f * g_TimeScale;
+
         // Read selected particle data (copied to staging in previous frame)
         if (g_SelectedIndex >= 0) {
             g_SelectedData = g_ParticleSystem.getParticle(g_SelectedIndex);
+        }
+
+        // Camera follow selected object
+        if (g_FollowObject && g_SelectedIndex >= 0) {
+            g_Camera.setTarget(glm::vec3(g_SelectedData.pos[0], g_SelectedData.pos[1], g_SelectedData.pos[2]));
+            g_Camera.setDistance(std::max(g_SelectedData.dat[2] * 10.0f, 10.0f));
         }
 
         err = vkResetFences(g_Device, 1, &fd->Fence);
@@ -390,7 +404,7 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
     if (g_BatchSpawnCount > 0 || g_WantsToSpawn) {
         bool needsBarrier = false;
         if (g_WantsToSpawn && g_ParticleCount < 100000) {
-            g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, g_MouseX, g_MouseY, g_SpawnMass, g_SpawnVelX, g_SpawnVelY);
+            g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, g_MouseX, g_MouseY, g_MouseZ, g_SpawnMass, g_SpawnVelX, g_SpawnVelY, g_SpawnVelZ);
             g_ParticleCount++;
             g_WantsToSpawn = false;
             needsBarrier = true;
@@ -403,7 +417,7 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
                 float gx = g_MouseX + cos(angle) * dist;
                 float gy = g_MouseY + sin(angle) * dist;
                 float gmass = 0.02f + ((float)(i % 7) * 0.01f);
-                g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, gx, gy, gmass, 0.0f, 0.0f);
+                g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, gx, gy, g_MouseZ + (float(i) * 0.1f - 0.5f) * 0.5f, gmass, 0.0f, 0.0f, 0.0f);
                 g_ParticleCount++;
             }
             g_BatchSpawnCount -= batch;
@@ -453,11 +467,15 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         float selRadius = g_SelectedData.dat[2];
         g_SelCamZoom = selRadius * 5.0f + 5.0f;
 
+        g_SelCamRotY += 0.005f;
         glm::mat4 selProj = glm::perspective(glm::radians(45.0f), 1.0f, 0.1f, 1e7f);
-        glm::mat4 selView = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_SelCamZoom));
-        selView = glm::rotate(selView, g_SelCamRotX, glm::vec3(1.0f, 0.0f, 0.0f));
-        selView = glm::rotate(selView, g_SelCamRotY, glm::vec3(0.0f, 1.0f, 0.0f));
-        selView = glm::translate(selView, glm::vec3(-selPos.x, -selPos.y, -selPos.z));
+        glm::vec3 selCamPos(
+            g_SelCamZoom * cos(g_SelCamRotX) * sin(g_SelCamRotY),
+            g_SelCamZoom * sin(g_SelCamRotX),
+            g_SelCamZoom * cos(g_SelCamRotX) * cos(g_SelCamRotY)
+        );
+        selCamPos += selPos;
+        glm::mat4 selView = glm::lookAt(selCamPos, selPos, glm::vec3(0.0f, 1.0f, 0.0f));
         glm::mat4 selVP = selProj * selView;
 
         VkClearValue clear = {{{0.0f, 0.0f, 0.0f, 0.0f}}};
@@ -497,13 +515,17 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         vkCmdSetScissor(fd->CommandBuffer, 0, 1, &mainSc);
     }
 
-    glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)wd->Width / (float)wd->Height, 0.1f, 1e7f);
-    glm::mat4 view = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_CameraZoom));
-    view = glm::rotate(view, g_CameraRotX, glm::vec3(1.0f, 0.0f, 0.0f));
-    view = glm::rotate(view, g_CameraRotY, glm::vec3(0.0f, 1.0f, 0.0f));
-    view = glm::translate(view, glm::vec3(-g_CameraX, -g_CameraY, 0.0f));
+    float aspect = (float)wd->Width / (float)wd->Height;
+    glm::mat4 proj = g_Camera.getProjectionMatrix(aspect, 45.0f, 0.1f, 1e7f);
+    glm::mat4 view = g_Camera.getViewMatrix();
     glm::mat4 viewProj = proj * view;
-    g_ParticleSystem.renderGrid(fd->CommandBuffer, g_MouseX, g_MouseY, g_MouseMass, (float)wd->Width / (float)wd->Height, g_CameraX, g_CameraY, g_CameraZoom, &viewProj[0][0]);
+    if (g_ShowGrid) {
+        float gridSize = g_Camera.getDistance() * 4.0f;
+        float strength = g_Gravity * 0.002f;
+        uint32_t gwFlags = g_GWVisualization ? 1u : 0u;
+        glm::vec3 tgt = g_Camera.getTarget();
+        g_ParticleSystem.renderGrid(fd->CommandBuffer, &viewProj[0][0], gridSize, strength, g_SimTime, gwFlags, tgt.x, tgt.z, g_Camera.getDistance());
+    }
     g_ParticleSystem.render(fd->CommandBuffer, g_ParticleCount, &viewProj[0][0]);
 
     // Record dear imgui primitives into command buffer
@@ -964,6 +986,8 @@ int main(int, char**)
             
             ImGui::SliderInt("Particles", &g_ParticleCount, 0, 100000);
             ImGui::ColorEdit3("Background", (float*)&clear_color);
+            ImGui::Checkbox("Show Grid", &g_ShowGrid);
+            ImGui::Checkbox("GW Visualization", &g_GWVisualization);
 
             ImGui::Spacing();
             if (ImGui::Button("Spawn Galaxy", ImVec2(-1, 0))) {
@@ -988,9 +1012,22 @@ int main(int, char**)
             ImGui::Checkbox("Left-Click Spawn", &g_SpawnMode);
             if (g_SpawnMode) {
                 ImGui::Indent();
-                ImGui::SliderFloat("Spawn Mass", &g_SpawnMass, 1.0f, 10000.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
+                static const char* massUnits[] = {"Earth Mass", "Solar Mass", "Jupiter Mass", "kg", "g", "µg"};
+                static const double massConv[] = {1.0, 333000.0, 318.0, 1.674e-25, 1.674e-28, 1.674e-34};
+                ImGui::InputFloat("Spawn Mass", &g_SpawnMassInput, 0.0f, 0.0f, "%.6f");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(100);
+                if (ImGui::BeginCombo("##unit", massUnits[g_SpawnUnit])) {
+                    for (int n = 0; n < IM_ARRAYSIZE(massUnits); n++) {
+                        if (ImGui::Selectable(massUnits[n], g_SpawnUnit == n))
+                            g_SpawnUnit = n;
+                    }
+                    ImGui::EndCombo();
+                }
+                g_SpawnMass = (float)(g_SpawnMassInput * massConv[g_SpawnUnit]);
                 ImGui::SliderFloat("Vel X", &g_SpawnVelX, -50.0f, 50.0f);
                 ImGui::SliderFloat("Vel Y", &g_SpawnVelY, -50.0f, 50.0f);
+                ImGui::SliderFloat("Vel Z", &g_SpawnVelZ, -50.0f, 50.0f);
                 ImGui::Unindent();
             }
 
@@ -1052,14 +1089,24 @@ int main(int, char**)
             ImGui::Text("%s", formatDensity(g_SelectedData.pos[3], g_SelectedData.dat[2]).c_str()); ImGui::NextColumn();
             ImGui::Text("Radius"); ImGui::NextColumn();
             ImGui::Text("%.2f u", g_SelectedData.dat[2]); ImGui::NextColumn();
+            ImGui::Text("Time Dilation"); ImGui::NextColumn();
+            {
+                float mass = g_SelectedData.pos[3];
+                float radius = g_SelectedData.dat[2] + 1.0f;
+                float td = 1.0f / sqrt(std::max(1.0f - std::min(mass / radius * 0.002f, 0.99f), 0.01f));
+                ImGui::Text("%.4f", td);
+            }
+            ImGui::NextColumn();
             ImGui::Columns(1);
             
             ImGui::Spacing();
             ImGui::Separator();
-            if (ImGui::Button("Focus Camera", ImVec2(-1, 0))) {
-                g_CameraX = g_SelectedData.pos[0];
-                g_CameraY = g_SelectedData.pos[1];
-                g_CameraZoom = g_SelectedData.dat[2] * 10.0f + 10.0f;
+            if (ImGui::Button(g_FollowObject ? "Stop Following" : "Focus Camera", ImVec2(-1, 0))) {
+                g_FollowObject = !g_FollowObject;
+                if (g_FollowObject) {
+                    g_Camera.setTarget(glm::vec3(g_SelectedData.pos[0], g_SelectedData.pos[1], g_SelectedData.pos[2]));
+                    g_Camera.setDistance(g_SelectedData.dat[2] * 10.0f + 10.0f);
+                }
             }
             if (ImGui::Button("Deselect", ImVec2(-1, 0))) {
                 g_SelectedIndex = -1;
@@ -1075,63 +1122,51 @@ int main(int, char**)
         if (!is_minimized)
         {
             if (!io.WantCaptureKeyboard) {
-                float moveSpeed = 0.5f * (g_CameraZoom / 25.0f);
+                float moveSpeed = 0.5f * (g_Camera.getDistance() / 25.0f);
                 if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) moveSpeed *= 3.0f;
-                if (ImGui::IsKeyDown(ImGuiKey_W)) g_CameraY -= moveSpeed;
-                if (ImGui::IsKeyDown(ImGuiKey_S)) g_CameraY += moveSpeed;
-                if (ImGui::IsKeyDown(ImGuiKey_A)) g_CameraX -= moveSpeed;
-                if (ImGui::IsKeyDown(ImGuiKey_D)) g_CameraX += moveSpeed;
+                // Camera-local movement (Universe Sandbox style)
+                float fwd = 0.0f, rgt = 0.0f, up = 0.0f;
+                if (ImGui::IsKeyDown(ImGuiKey_W)) fwd += moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_S)) fwd -= moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_A)) rgt -= moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_D)) rgt += moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_R)) up += moveSpeed;
+                if (ImGui::IsKeyDown(ImGuiKey_F)) up -= moveSpeed;
+                if (fwd != 0.0f || rgt != 0.0f || up != 0.0f)
+                    g_Camera.moveLocal(fwd, rgt, up);
                 
-                if (ImGui::IsKeyDown(ImGuiKey_Q)) {
-                    g_CameraZoom += moveSpeed * 2.0f;
-                }
-                if (ImGui::IsKeyDown(ImGuiKey_E)) {
-                    g_CameraZoom -= moveSpeed * 2.0f;
-                    if (g_CameraZoom < 0.001f) g_CameraZoom = 0.001f;
-                }
+                if (ImGui::IsKeyDown(ImGuiKey_Q)) g_Camera.zoom(moveSpeed * 2.0f);
+                if (ImGui::IsKeyDown(ImGuiKey_E)) g_Camera.zoom(-moveSpeed * 2.0f);
             }
 
             if (!io.WantCaptureMouse) {
                 // Camera Zoom
-                if (io.MouseWheel != 0.0f) {
-                    g_CameraZoom -= io.MouseWheel * 2.0f;
-                    if (g_CameraZoom < 0.001f) g_CameraZoom = 0.001f;
-                }
+                if (io.MouseWheel != 0.0f) g_Camera.zoom(-io.MouseWheel * 2.0f);
                 
                 // Camera Pan
-                if (ImGui::IsMouseDragging(2) || (ImGui::IsMouseDragging(0) && !g_SpawnMode)) { // Middle click or Left click drag
-                    g_CameraX -= io.MouseDelta.x * 0.01f * (g_CameraZoom / 25.0f);
-                    g_CameraY += io.MouseDelta.y * 0.01f * (g_CameraZoom / 25.0f);
+                if (ImGui::IsMouseDragging(2) || (ImGui::IsMouseDragging(0) && !g_SpawnMode)) {
+                    g_FollowObject = false;
+                    float aspect = (float)wd->Width / (float)wd->Height;
+                    g_Camera.pan(io.MouseDelta.x / (float)wd->Width, io.MouseDelta.y / (float)wd->Height, aspect, 45.0f);
                 }
                 
                 // Camera Orbit
-                if (ImGui::IsMouseDragging(1)) { // Right click drag
-                    g_CameraRotY += io.MouseDelta.x * 0.01f;
-                    g_CameraRotX += io.MouseDelta.y * 0.01f;
+                if (ImGui::IsMouseDragging(1)) {
+                    g_Camera.orbit(io.MouseDelta.x * 0.01f, io.MouseDelta.y * 0.01f);
                 }
 
-                glm::mat4 viewM = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -g_CameraZoom));
-                viewM = glm::rotate(viewM, g_CameraRotX, glm::vec3(1.0f, 0.0f, 0.0f));
-                viewM = glm::rotate(viewM, g_CameraRotY, glm::vec3(0.0f, 1.0f, 0.0f));
-                viewM = glm::translate(viewM, glm::vec3(-g_CameraX, -g_CameraY, 0.0f));
-                glm::mat4 invView = glm::inverse(viewM);
-                glm::vec3 camPos = invView * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+                // Mouse ray projection to 3D world
                 float ndcX = (io.MousePos.x / (float)wd->Width) * 2.0f - 1.0f;
                 float ndcY = 1.0f - (io.MousePos.y / (float)wd->Height) * 2.0f;
-                float fovY = glm::radians(45.0f);
-                float aspect = (float)wd->Width / (float)wd->Height;
-                float nearZ = 0.1f;
-                float viewX = ndcX * nearZ * tan(fovY * 0.5f) * aspect;
-                float viewY = ndcY * nearZ * tan(fovY * 0.5f);
-                glm::vec3 nearWorld = invView * glm::vec4(viewX, viewY, -nearZ, 1.0f);
-                glm::vec3 rayDir = glm::normalize(nearWorld - camPos);
-                g_MouseRayOrigin = camPos;
-                g_MouseRayDir = rayDir;
-                float t = -camPos.z / rayDir.z;
-                glm::vec3 worldPos = camPos + rayDir * t;
+                glm::vec3 worldPos;
+                g_Camera.screenToWorld(ndcX, ndcY, wd->Width, wd->Height, worldPos);
                 g_MouseX = worldPos.x;
                 g_MouseY = worldPos.y;
-                g_MouseMass = ImGui::IsKeyDown(ImGuiKey_Space) ? -50000.0f : 0.0f; // Spacebar to repel
+                g_MouseZ = worldPos.z;
+                g_MouseWorld = worldPos;
+                g_MouseRayOrigin = g_Camera.getPosition();
+                g_MouseRayDir = glm::normalize(worldPos - g_Camera.getPosition());
+                g_MouseMass = ImGui::IsKeyDown(ImGuiKey_Space) ? -50000.0f : 0.0f;
                 
                 if (ImGui::IsMouseClicked(0) && g_SpawnMode) {
                     g_WantsToSpawn = true;

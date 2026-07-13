@@ -1,105 +1,229 @@
-# Space-Time Simulation Sandbox
+# Architecture
 
-![Vulkan](https://img.shields.io/badge/Vulkan-1.3-red?style=for-the-badge&logo=vulkan)
-![C++](https://img.shields.io/badge/C++-20-blue?style=for-the-badge&logo=c%2B%2B)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+## Overview
 
-A high-performance, GPU-accelerated space N-body simulation sandbox with realistic gas dynamics, procedural celestial rendering, and star formation. Built with C++20, Vulkan 1.3, and Dear ImGui.
+Space-Time Simulation Sandbox is a GPU-driven N-body simulation where all physics runs on the GPU via Vulkan compute shaders, and all rendering uses Vulkan graphics pipelines. The host (C++) manages Vulkan resources, ImGui UI, camera controls, and particle spawning.
 
-## Features
+## Shader Pipeline (per frame)
 
-### Gas Dynamics & Star Formation
-- **Four gas species**: Hydrogen, Helium, Nitrogen, Oxygen — each with distinct visual colors (H-alpha red, He pale yellow, N blue-purple, O green-blue)
-- **SPH gas pressure**: Smooth particle hydrodynamics repulsion proportional to local gas density
-- **Hydrogen self-gravity**: Extra gravitational attraction between hydrogen particles simulates molecular cloud collapse
-- **Star formation**: Hydrogen gas that accumulates enough mass under self-gravity ignites into a star
-- **Gas coalescence**: Nearby hydrogen particles merge, feeding mass into protostars
-- **Gas cloud spawning**: "Spawn Gas Cloud" button creates 500 hydrogen particles at the mouse cursor
-
-### Celestial Object Classification
-Objects are classified by mass with procedural visual rendering:
-
-| Mass Range | Type | Visual |
-|---|---|---|
-| > 5000 | Black Hole | Dark core + accretion disk glow |
-| > 50 | Star | Temperature-based color (red→blue-white), corona, surface noise |
-| > 10 | Planet | Gas giants (banded) or rocky (terrain + vegetation + atmosphere) |
-| > 1 | Moon | Gray cratered body with rim lighting |
-| > 0.3 | Asteroid | Rocky texture with speckle detail |
-| > 0.01 | Gas (H/He/N/O) | Diffuse nebula with element-specific color |
-| ≤ 0.01 | Comet | Icy body with velocity-aligned tail |
-
-### Physics Engine
-- **Barnes-Hut tree**: O(N log N) gravity approximation via GPU octree
-- **General Relativity**: 1/r⁴ correction term near supermassive bodies
-- **Roche limit**: Small bodies fragment near massive objects
-- **Collision physics**: Mass-dependent merging (absorb lighter) and fragmentation (similar-mass breakup)
-- **Star life cycles**: Stars burn fuel, go supernova → black hole
-- **Infinite universe**: No boundary walls, camera can zoom out forever
-
-### Interactive Sandbox
-- Spawn spiral galaxies or hydrogen gas clouds
-- Left-click particle spawning with configurable mass and velocity
-- Spacebar repulsion force
-- Real-time time scale and gravity controls
-- Free camera: WASD pan, Q/E zoom, right-click orbit
-- "Stop All Motion" freezes all particles instantly
-
-### Procedural Rendering
-- Every object type has a unique procedural fragment shader texture
-- Stars: FBM noise surface, temperature color, corona, bloom
-- Planets: Banded gas giants or rocky with vegetation, atmospheric glow, shadow terminator
-- Moons: Multi-crater system on procedural terrain
-- Gas: Diffuse nebula structures with element emission colors
-- Velocity Doppler shift overlay on all objects
-- Gravitational lensing grid background
-
-## Build Instructions
-
-Requires CMake, Vulkan SDK 1.3+, and a C++20 compiler.
-
-```bash
-./build.sh all    # Clean, compile shaders, build, run
-./build.sh build  # Compile shaders and build only
-./build.sh run    # Run the simulation
-./build.sh clean  # Remove build artifacts
+```
+1. octree_reset.comp       Clear octree root node
+2. octree_insert.comp      Insert all particles into octree cells
+3. octree_summarize.comp   Bottom-up center-of-mass calculation
+4. particle_bh.comp        Barnes-Hut gravity, time dilation, GW loss, classification
+5. (barrier)               Compute → graphics
+6. particle.vert/frag      Render particles as procedural point sprites
+7. grid.vert/frag          Render spacetime curvature grid (optional)
+8. ImGui overlay           UI rendering
 ```
 
-## Controls
+## Particle System (`ParticleSystem` class)
 
-| Input | Action |
-|---|---|
-| W / S | Pan camera forward / backward |
-| A / D | Pan camera left / right |
-| Q / E | Zoom out / in |
-| Mouse wheel | Zoom in / out |
-| Left drag | Pan camera |
-| Right drag | Orbit camera |
-| Left click (spawn mode) | Spawn particle |
-| Space (hold) | Repel particles |
+### Particle Buffer
 
-## UI Panel
+- `VkBuffer particleBuffer` — GPU-only SSBO, up to `maxParticles` (1,000,000)
+- Each particle = 48 bytes: `pos[4] (xyz+mass)`, `vel[4] (xyz+age)`, `dat[4] (type+seed+radius+temp)`
+- Staging buffer for CPU readback (selection, info display)
 
-- **Time Scale**: Slow down or speed up simulation (0–10x)
-- **Gravity (G)**: Adjust gravitational constant
-- **Relativistic Effects**: Toggle GR corrections
-- **Spawn Spiral Galaxy**: Reset to galaxy with black hole
-- **Stop All Motion**: Freeze all particle velocities
-- **Spawn Gas Cloud**: Create 500 hydrogen particles at cursor
-- **Spawn Particle Tool**: Enable click-to-spawn with custom mass/velocity
+### Octree Buffers
 
-## Architecture
+- `VkBuffer nodeBuffer` — 2,000,000 nodes × 64 bytes each (128 MB). Each node: `vec4 com` + `int children[8]` + `int parent + particleCount + particleIndex + ready`
+- `VkBuffer counterBuffer` — single `int32` node count
 
-- C++ host code handles Vulkan setup, ImGui UI, camera, and particle spawning
-- GPU compute shaders handle all physics: octree construction, Barnes-Hut traversal, gas dynamics, star formation
-- GPU vertex/fragment shaders handle procedural rendering of each celestial object type
-- All particle data lives in a single GPU SSBO (up to 1,000,000 particles × 48 bytes each)
+### Descriptor Set Layout
 
-### Shader Pipeline
+| Binding | Resource | Stages |
+|---------|----------|--------|
+| 0 | `particleBuffer` | Compute + Vertex + Fragment |
+| 1 | `nodeBuffer` | Compute + Vertex |
+| 2 | `counterBuffer` | Compute + Vertex |
 
-1. `octree_reset.comp` — Reset octree root node
-2. `octree_insert.comp` — Insert all particles into octree
-3. `octree_summarize.comp` — Bottom-up center-of-mass summary
-4. `particle_bh.comp` — Barnes-Hut gravity + gas physics + type classification
-5. `particle.vert` / `particle.frag` — Procedural point sprite rendering
-6. `grid.vert` / `grid.frag` — Camera-relative grid with gravitational lensing
+Bindings 1 and 2 include `VK_SHADER_STAGE_VERTEX_BIT` so the grid vertex shader can read the octree.
+
+### Pipelines
+
+| Pipeline | Topology | Push Constants |
+|---|---|---|
+| `graphicsPipeline` (particles) | `POINT_LIST` | 64 bytes (mat4 viewProj) |
+| `gridPipeline` | `LINE_LIST` | 96 bytes (mat4 + 8 floats) |
+| `computePipeline` (physics) | — | (via specialization constants) |
+
+### Grid Vertex Count
+
+```
+gridVertexCount = 4 * GRID_RES * (GRID_RES - 1) + 2 * GRID_RES * GRID_RES
+                = 4 * 48 * 47 + 2 * 48 * 48 = 13632
+```
+
+Broken down:
+- Horizontal grid lines: 2 vertices × 48 × 47 segments = 4512 vertices
+- Vertical grid lines: 2 vertices × 48 × 47 segments = 4512 vertices
+- Pillars: 2 vertices × 48 × 48 points = 4608 vertices
+
+### Spawning
+
+`spawnParticle(cmd, index, x, y, z, mass, vx, vy, vz)` writes a `Particle` struct to the GPU buffer via `vkCmdUpdateBuffer`. Batch spawns support up to 200 particles per frame with circular spread in XY and Z offset.
+
+---
+
+## Camera System (`OrbitCamera` class)
+
+### State
+
+| Member | Type | Default | Description |
+|---|---|---|---|
+| `target` | `glm::vec3` | `(0,0,0)` | Orbit center |
+| `distance` | `float` | `70.0` | Orbit radius (clamped ≥ 0.001) |
+| `yaw` | `float` | `0.0` | Horizontal orbit angle (radians) |
+| `pitch` | `float` | `0.7` | Vertical orbit angle (radians, clamped ±89°) |
+
+### Coordinate system
+
+- +X = right
+- +Y = up
+- +Z = toward viewer (right-handed)
+
+### View matrix
+
+```
+camPos = target + orbitalOffset
+orbitalOffset = (distance * cos(pitch) * sin(yaw),
+                 distance * sin(pitch),
+                 distance * cos(pitch) * cos(yaw))
+view = lookAt(camPos, target, (0,1,0))
+```
+
+### Camera-local movement
+
+Basis vectors derived from the spherical orbit:
+
+```
+forward = normalize(target - camPos)      // view direction
+right   = normalize(cross(forward, up))  // horizontal
+up      = cross(right, forward)          // camera-local up
+```
+
+WASD moves `target` along `(forward, right)`, R/F moves along `(up)`.
+
+### Mouse projection (`screenToWorld`)
+
+Projects a screen-space NDC point onto a 3D plane through `target` perpendicular to `viewDir`. Used for cursor position in world space for spawning and selection.
+
+### Pan
+
+Middle-drag or left-drag (non-spawn mode) moves the target in camera-local space:
+
+```
+panScale = 2 * distance * tan(fov/2)
+target -= right * (dx / screenW) * panScale * aspect
+target += up    * (dy / screenH) * panScale
+```
+
+---
+
+## UI Components
+
+### Main Toolbar
+
+- **Simulation controls**: Time Scale slider, Gravity slider, Stop button
+- **Toggles**: Show Grid, GW Visualization, Relativistic Effects
+- **Spawn buttons**: Spiral Galaxy, Gas Cloud, Clear
+- **Spawn Particle tool**: Mass input with unit dropdown (Earth/Solar/Jupiter/kg/g/µg), velocity sliders (X/Y/Z)
+
+### Info Panel
+
+Appears on selection. Displays:
+- Object name/type
+- Mass (in M☉/M_Jup/M_Earth/kg)
+- Radius
+- Temperature
+- Velocity (3 components)
+- **Time Dilation factor**
+
+### Offscreen Preview
+
+256×256 render of the selected object. Auto-rotates (yaw += 0.005 rad/frame) and auto-zooms based on object radius.
+
+### Mass Unit Conversion
+
+| Unit | Symbol | Value (sim units) |
+|---|---|---|
+| Earth | M_E | 1.0 |
+| Solar | M☉ | 332,946 |
+| Jupiter | M_Jup | 317.8 |
+| Kilogram | kg | 1.674 × 10⁻²⁵ |
+| Gram | g | 1.674 × 10⁻²⁸ |
+| Microgram | µg | 1.674 × 10⁻³¹ |
+
+---
+
+## Grid Shader (`grid.vert` / `grid.frag`)
+
+### Vertex shader
+
+Generates 13632 vertices from `gl_VertexIndex`:
+- 0–4511: horizontal grid lines (48 rows × 47 segments × 2 verts)
+- 4512–9023: vertical grid lines (47 segments × 48 cols × 2 verts)
+- 9024–13631: pillars (48×48 grid points × 2 verts)
+
+Each vertex position is offset by the camera target position (`camX, camY` → `tgt.x, tgt.z`) to follow the viewport center.
+
+### Displacement computation
+
+```glsl
+float pot = 0;
+for (int i = 1; i < min(nodeCount, 500); i++) {
+    vec3 d = node[i].com.xyz - wp;
+    float dist = length(d) + 1.0;
+    pot += node[i].com.w / dist;
+}
+float disp = pot * strength;
+```
+
+- `wp` = vertex world position at y=0
+- `strength = G * 0.002` (gravity × tuning factor)
+- GW ripples added when enabled: `wave = sin(d * 0.5 − t * 2.0) * 0.3 * exp(−d * 0.008)`
+
+### Time dilation overlay
+
+```glsl
+float td = 1.0 / sqrt(max(1.0 - min(pot * 0.0005, 0.99), 0.01));
+```
+
+Passed to fragment shader as `outTimeDil`. Grid turns red where `td > 1.05`.
+
+---
+
+## Physics Shader (`particle_bh.comp`)
+
+Per-particle logic executed every frame:
+
+1. **Octree traversal**: Walk the Barnes-Hut tree, accumulate gravitational acceleration
+2. **Time dilation**: `dt_eff = dt * sqrt(max(1 − sum(m/r) * 0.001, 0.01))`
+3. **Gravity update**: `v += a * dt_eff`, `pos += v * dt_eff`
+4. **GW energy loss**: `v *= (1 − min(|a|² * 1e−6, 0.1))`
+5. **Classification**: Set `dat[0]` based on mass thresholds
+6. **Gas physics**: SPH pressure, hydrogen self-gravity, coalescence
+7. **Collisions**: Merging/fragmentation when particles overlap
+
+---
+
+## Dependencies
+
+| Library | Version | Purpose |
+|---|---|---|
+| Vulkan SDK | 1.3+ | GPU compute + graphics |
+| GLFW | 3.4 | Window + input |
+| GLM | 0.9.9.8 | Math (vectors, matrices, lookAt, perspective) |
+| Dear ImGui | 1.90.9 | UI overlay |
+| glslc | (in SDK) | Shader compilation |
+
+---
+
+## Build System
+
+`CMakeLists.txt` fetches all dependencies via `FetchContent`. The `build.sh` script:
+
+1. Compiles all `.comp`, `.vert`, `.frag` shaders to SPIR-V via `glslc`
+2. Runs CMake configure + build
+3. Launches the executable

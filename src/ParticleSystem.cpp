@@ -94,8 +94,6 @@ void ParticleSystem::init(const ParticleSystemInitInfo& info) {
     VkDeviceSize counterBufferSize = 4;
     createBuffer(counterBufferSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, counterBuffer, counterBufferMemory);
 
-    resetGalaxy();
-
     // 2. Descriptors
     
     VkDescriptorSetLayoutBinding bindings[3] = {};
@@ -107,12 +105,12 @@ void ParticleSystem::init(const ParticleSystemInitInfo& info) {
     bindings[1].binding = 1;
     bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     bindings[1].descriptorCount = 1;
-    bindings[1].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    bindings[1].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
 
     bindings[2].binding = 2;
     bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     bindings[2].descriptorCount = 1;
-    bindings[2].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    bindings[2].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_VERTEX_BIT;
 
     VkDescriptorSetLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -371,20 +369,23 @@ void ParticleSystem::init(const ParticleSystemInitInfo& info) {
     VkPipelineVertexInputStateCreateInfo emptyVertexInputInfo{};
     emptyVertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
 
-    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
 
     VkPushConstantRange gridPush{};
     gridPush.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     gridPush.offset = 0;
-    gridPush.size = 96; // 64 (mat4) + 32 (8 floats) = 96 bytes
+    gridPush.size = 96;
 
     VkPipelineLayoutCreateInfo gridPipelineLayoutInfo{};
     gridPipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    gridPipelineLayoutInfo.setLayoutCount = 0;
+    gridPipelineLayoutInfo.setLayoutCount = 1;
+    gridPipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
     gridPipelineLayoutInfo.pushConstantRangeCount = 1;
     gridPipelineLayoutInfo.pPushConstantRanges = &gridPush;
 
     vkCreatePipelineLayout(device, &gridPipelineLayoutInfo, nullptr, &gridPipelineLayout);
+
+    rasterizer.lineWidth = 1.0f;
 
     pipelineInfo.pStages = gridShaderStages;
     pipelineInfo.pVertexInputState = &emptyVertexInputInfo;
@@ -397,6 +398,11 @@ void ParticleSystem::init(const ParticleSystemInitInfo& info) {
 
     vkDestroyShaderModule(device, gridFragModule, nullptr);
     vkDestroyShaderModule(device, gridVertModule, nullptr);
+
+    // Grid vertex count: 4 * GRID_RES * (GRID_RES-1) grid lines + 2 * GRID_RES * GRID_RES pillars
+    #define GRID_RES 48
+    gridVertexCount = 4 * GRID_RES * (GRID_RES - 1) + 2 * GRID_RES * GRID_RES;
+    #undef GRID_RES
 }
 
 void ParticleSystem::cleanup() {
@@ -602,19 +608,21 @@ VkPipeline ParticleSystem::createGraphicsPipeline(VkRenderPass renderPass, VkPip
     return pipeline;
 }
 
-void ParticleSystem::renderGrid(VkCommandBuffer cmd, float mouseX, float mouseY, float mouseMass, float aspect, float camX, float camY, float camZoom, const float* viewProj) {
+void ParticleSystem::renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZoom) {
+    if (gridVertexCount == 0) return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gridPipeline);
-    struct { float mat[16]; float mx; float my; float mmass; float aspect; float cx; float cy; float cz; } pcs = { {0}, mouseX, mouseY, mouseMass, aspect, camX, camY, camZoom };
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gridPipelineLayout, 0, 1, &descriptorSet, 0, nullptr);
+    struct { float mat[16]; float gs; float st; float tm; uint32_t fl; float cx; float cy; float cz; float _pad; } pcs = { {0}, gridSize, strength, time, flags, camX, camY, camZoom, 0.0f };
     memcpy(pcs.mat, viewProj, 64);
-    vkCmdPushConstants(cmd, gridPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 92, &pcs);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdPushConstants(cmd, gridPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 96, &pcs);
+    vkCmdDraw(cmd, gridVertexCount, 1, 0, 0);
 }
 
-void ParticleSystem::spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float mass, float vx, float vy) {
+void ParticleSystem::spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float z, float mass, float vx, float vy, float vz) {
     if (index >= maxParticles) return;
     Particle p;
-    p.pos[0] = x; p.pos[1] = y; p.pos[2] = 0.0f; p.pos[3] = mass;
-    p.vel[0] = vx; p.vel[1] = vy; p.vel[2] = 0.0f; p.vel[3] = 0.0f;
+    p.pos[0] = x; p.pos[1] = y; p.pos[2] = z; p.pos[3] = mass;
+    p.vel[0] = vx; p.vel[1] = vy; p.vel[2] = vz; p.vel[3] = 0.0f;
     p.dat[0] = 0.0f; p.dat[1] = fabs(fmod(x * 73856093.0 + y * 19349663.0, 1.0));
     p.dat[2] = 1.0f; p.dat[3] = 0.0f;
     vkCmdUpdateBuffer(cmd, particleBuffer, index * sizeof(Particle), sizeof(Particle), &p);
