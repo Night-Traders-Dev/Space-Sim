@@ -70,6 +70,7 @@ float g_SpawnMassInput = 100.0f;
 int g_SpawnUnit = 0;
 bool g_FollowObject = false;
 bool g_Relativistic = false;
+bool g_DebugMode = false;  // Debug mode flag
 OrbitCamera g_Camera;
 glm::vec3 g_MouseWorld(0.0f);
 
@@ -1046,6 +1047,114 @@ int main(int, char**)
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.40f, 0.45f, 0.55f, 1.0f));
             ImGui::Text("PERF: %.1f FPS", io.Framerate);
             ImGui::PopStyleColor();
+            
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Checkbox("Debug Mode", &g_DebugMode);
+            
+            ImGui::End();
+        }
+
+        // Debug Window
+        if (g_DebugMode) {
+            ImGui::SetNextWindowSize(ImVec2(400, 600), ImGuiCond_FirstUseEver);
+            ImGui::Begin("DEBUG CONSOLE", &g_DebugMode, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMouseInputs);
+            
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== SIMULATION STATE ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            
+            ImGui::Text("Frame Time: %.4f ms", 1000.0f / io.Framerate);
+            ImGui::Text("FPS: %.1f", io.Framerate);
+            ImGui::Text("Sim Time: %.2f", g_SimTime);
+            ImGui::Text("Active Particles: %d", g_ParticleCount);
+            ImGui::Text("Max Particles: %d", g_ParticleSystem.getMaxParticles());
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== PHYSICS ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Time Scale: %.2f", g_TimeScale);
+            ImGui::Text("Gravity (G): %.2f", g_Gravity);
+            ImGui::Text("Relativistic: %s", g_Relativistic ? "ON" : "OFF");
+            ImGui::Text("GW Visualization: %s", g_GWVisualization ? "ON" : "OFF");
+            ImGui::Text("Show Grid: %s", g_ShowGrid ? "ON" : "OFF");
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== MOUSE / INTERACTION ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Mouse World: (%.2f, %.2f, %.2f)", g_MouseWorld.x, g_MouseWorld.y, g_MouseWorld.z);
+            ImGui::Text("Mouse Ray Origin: (%.2f, %.2f, %.2f)", g_MouseRayOrigin.x, g_MouseRayOrigin.y, g_MouseRayOrigin.z);
+            ImGui::Text("Mouse Ray Dir: (%.2f, %.2f, %.2f)", g_MouseRayDir.x, g_MouseRayDir.y, g_MouseRayDir.z);
+            ImGui::Text("Mouse Mass: %.2f", g_MouseMass);
+            ImGui::Text("Spawn Depth Z: %.2f", g_MouseZ);
+            ImGui::Text("Spawn Mode: %s", g_SpawnMode ? "ON" : "OFF");
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== CAMERA ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Target: (%.2f, %.2f, %.2f)", g_Camera.getTarget().x, g_Camera.getTarget().y, g_Camera.getTarget().z);
+            ImGui::Text("Distance: %.2f", g_Camera.getDistance());
+            ImGui::Text("Yaw: %.2f", g_Camera.getYaw());
+            ImGui::Text("Pitch: %.2f", g_Camera.getPitch());
+            ImGui::Text("Position: (%.2f, %.2f, %.2f)", g_Camera.getPosition().x, g_Camera.getPosition().y, g_Camera.getPosition().z);
+            ImGui::Text("Forward: (%.2f, %.2f, %.2f)", g_Camera.getForward().x, g_Camera.getForward().y, g_Camera.getForward().z);
+            ImGui::Text("Right: (%.2f, %.2f, %.2f)", g_Camera.getRight().x, g_Camera.getRight().y, g_Camera.getRight().z);
+            ImGui::Text("Up: (%.2f, %.2f, %.2f)", g_Camera.getUp().x, g_Camera.getUp().y, g_Camera.getUp().z);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== SPAWN SETTINGS ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Spawn Mass: %.6f", g_SpawnMass);
+            ImGui::Text("Spawn Vel: (%.2f, %.2f, %.2f)", g_SpawnVelX, g_SpawnVelY, g_SpawnVelZ);
+            ImGui::Text("Spawn Unit: %d", g_SpawnUnit);
+            ImGui::Text("Batch Spawn Count: %d", g_BatchSpawnCount);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
+            ImGui::Text("=== SELECTION ===");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Selected Index: %d", g_SelectedIndex);
+            ImGui::Text("Select Requested: %s", g_SelectRequested ? "YES" : "NO");
+            if (g_SelectedIndex >= 0) {
+                ImGui::Text("Selected Mass: %.2f", g_SelectedData.pos[3]);
+                ImGui::Text("Selected Pos: (%.2f, %.2f, %.2f)", g_SelectedData.pos[0], g_SelectedData.pos[1], g_SelectedData.pos[2]);
+                ImGui::Text("Selected Vel: (%.2f, %.2f, %.2f)", g_SelectedData.vel[0], g_SelectedData.vel[1], g_SelectedData.vel[2]);
+                ImGui::Text("Selected Type: %s", getTypeName(g_SelectedData.dat[0]).c_str());
+                ImGui::Text("Selected Radius: %.2f", g_SelectedData.dat[2]);
+                ImGui::Text("Selected Temp: %.0f K", g_SelectedData.dat[3]);
+            }
+            
+            ImGui::Spacing();
+            if (ImGui::Button("Log Particle Buffer Info", ImVec2(-1, 0))) {
+                printf("[DEBUG] Particle buffer: %d active, max %d\n", g_ParticleCount, g_ParticleSystem.getMaxParticles());
+                printf("[DEBUG] Staging buffer: %p\n", (void*)g_ParticleSystem.getStagingBuffer());
+            }
+            if (ImGui::Button("Log Camera Matrices", ImVec2(-1, 0))) {
+                float aspect = (float)g_MainWindowData.Width / (float)g_MainWindowData.Height;
+                glm::mat4 proj = g_Camera.getProjectionMatrix(aspect, 45.0f, 0.1f, 1e7f);
+                glm::mat4 view = g_Camera.getViewMatrix();
+                printf("[DEBUG] Projection:\n");
+                for (int i = 0; i < 4; i++) {
+                    for (int j = 0; j < 4; j++) printf("  %.4f", proj[i][j]);
+                    printf("\n");
+                }
+                printf("[DEBUG] View:\n");
+                for (int i = 0; i < 4; i++) {
+                    for (int j = 0; j < 4; j++) printf("  %.4f", view[i][j]);
+                    printf("\n");
+                }
+            }
+            
             ImGui::End();
         }
 
@@ -1121,6 +1230,131 @@ int main(int, char**)
             ImGui::End();
         }
 
+        // Debug Window (F1 to toggle)
+        if (g_DebugMode) {
+            ImGui::SetNextWindowSize(ImVec2(600, 800), ImGuiCond_FirstUseEver);
+            ImGui::Begin("DEBUG PANEL", &g_DebugMode, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavFocus);
+            
+            // Input Handling Debug
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("INPUT STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("WantCaptureMouse: %s", io.WantCaptureMouse ? "YES" : "NO");
+            ImGui::Text("WantCaptureKeyboard: %s", io.WantCaptureKeyboard ? "YES" : "NO");
+            ImGui::Text("MousePos: (%.1f, %.1f)", io.MousePos.x, io.MousePos.y);
+            ImGui::Text("MouseDelta: (%.1f, %.1f)", io.MouseDelta.x, io.MouseDelta.y);
+            ImGui::Text("MouseWheel: %.1f", io.MouseWheel);
+            ImGui::Text("MouseDown[0]: %s", ImGui::IsMouseDown(0) ? "YES" : "NO");
+            ImGui::Text("MouseDown[1]: %s", ImGui::IsMouseDown(1) ? "YES" : "NO");
+            ImGui::Text("MouseDown[2]: %s", ImGui::IsMouseDown(2) ? "YES" : "NO");
+            ImGui::Text("MouseClicked[0]: %s", ImGui::IsMouseClicked(0) ? "YES" : "NO");
+            ImGui::Text("MouseDragging[0]: %s", ImGui::IsMouseDragging(0) ? "YES" : "NO");
+            ImGui::Text("MouseDragging[1]: %s", ImGui::IsMouseDragging(1) ? "YES" : "NO");
+            ImGui::Text("MouseDragging[2]: %s", ImGui::IsMouseDragging(2) ? "YES" : "NO");
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("CAMERA STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Target: (%.3f, %.3f, %.3f)", g_Camera.getTarget().x, g_Camera.getTarget().y, g_Camera.getTarget().z);
+            ImGui::Text("Position: (%.3f, %.3f, %.3f)", g_Camera.getPosition().x, g_Camera.getPosition().y, g_Camera.getPosition().z);
+            ImGui::Text("Distance: %.3f", g_Camera.getDistance());
+            ImGui::Text("Yaw: %.3f rad (%.1f deg)", g_Camera.getYaw(), glm::degrees(g_Camera.getYaw()));
+            ImGui::Text("Pitch: %.3f rad (%.1f deg)", g_Camera.getPitch(), glm::degrees(g_Camera.getPitch()));
+            ImGui::Text("Forward: (%.3f, %.3f, %.3f)", g_Camera.getForward().x, g_Camera.getForward().y, g_Camera.getForward().z);
+            ImGui::Text("Right: (%.3f, %.3f, %.3f)", g_Camera.getRight().x, g_Camera.getRight().y, g_Camera.getRight().z);
+            ImGui::Text("Up: (%.3f, %.3f, %.3f)", g_Camera.getUp().x, g_Camera.getUp().y, g_Camera.getUp().z);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("MOUSE RAY PROJECTION");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("MouseRayOrigin: (%.3f, %.3f, %.3f)", g_MouseRayOrigin.x, g_MouseRayOrigin.y, g_MouseRayOrigin.z);
+            ImGui::Text("MouseRayDir: (%.3f, %.3f, %.3f)", g_MouseRayDir.x, g_MouseRayDir.y, g_MouseRayDir.z);
+            ImGui::Text("MouseWorld: (%.3f, %.3f, %.3f)", g_MouseWorld.x, g_MouseWorld.y, g_MouseWorld.z);
+            ImGui::Text("MouseX/Y/Z: (%.3f, %.3f, %.3f)", g_MouseX, g_MouseY, g_MouseZ);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("SIMULATION STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Time Scale: %.2f", g_TimeScale);
+            ImGui::Text("Gravity: %.2f", g_Gravity);
+            ImGui::Text("Particle Count: %d", g_ParticleCount);
+            ImGui::Text("Sim Time: %.3f", g_SimTime);
+            ImGui::Text("Relativistic: %s", g_Relativistic ? "ON" : "OFF");
+            ImGui::Text("Stop Requested: %s", g_StopRequested ? "YES" : "NO");
+            ImGui::Text("Mouse Mass: %.1f", g_MouseMass);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("SPAWN TOOL STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Spawn Mode: %s", g_SpawnMode ? "ON" : "OFF");
+            ImGui::Text("Wants To Spawn: %s", g_WantsToSpawn ? "YES" : "NO");
+            ImGui::Text("Batch Spawn Count: %d", g_BatchSpawnCount);
+            ImGui::Text("Spawn Mass: %.6f", g_SpawnMass);
+            ImGui::Text("Spawn Vel: (%.3f, %.3f, %.3f)", g_SpawnVelX, g_SpawnVelY, g_SpawnVelZ);
+            ImGui::Text("Spawn Depth Z: %.1f", g_MouseZ);
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("SELECTION STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Selected Index: %d", g_SelectedIndex);
+            ImGui::Text("Select Requested: %s", g_SelectRequested ? "YES" : "NO");
+            if (g_SelectedIndex >= 0) {
+                ImGui::Text("Sel Mass: %.6f", g_SelectedData.pos[3]);
+                ImGui::Text("Sel Pos: (%.3f, %.3f, %.3f)", g_SelectedData.pos[0], g_SelectedData.pos[1], g_SelectedData.pos[2]);
+                ImGui::Text("Sel Vel: (%.3f, %.3f, %.3f)", g_SelectedData.vel[0], g_SelectedData.vel[1], g_SelectedData.vel[2]);
+                ImGui::Text("Sel Type: %.0f", g_SelectedData.dat[0]);
+                ImGui::Text("Sel Radius: %.3f", g_SelectedData.dat[2]);
+                ImGui::Text("Sel Temp: %.1f", g_SelectedData.dat[3]);
+            }
+            
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
+            ImGui::Text("VULKAN STATE");
+            ImGui::PopStyleColor();
+            ImGui::Separator();
+            ImGui::Text("Frame Index: %d", g_MainWindowData.FrameIndex);
+            ImGui::Text("Semaphore Index: %d", g_MainWindowData.SemaphoreIndex);
+            ImGui::Text("Image Count: %d", g_MainWindowData.ImageCount);
+            ImGui::Text("Width: %d", g_MainWindowData.Width);
+            ImGui::Text("Height: %d", g_MainWindowData.Height);
+            ImGui::Text("Min Image Count: %d", g_MinImageCount);
+            ImGui::Text("Swap Chain Rebuild: %s", g_SwapChainRebuild ? "YES" : "NO");
+            
+            ImGui::Spacing();
+            if (ImGui::Button("Log Particle 0 Data")) {
+                if (g_ParticleCount > 0) {
+                    ParticleData p0 = g_ParticleSystem.getParticle(0);
+                    fprintf(stderr, "Particle 0: pos=(%.3f,%.3f,%.3f, mass=%.6f) vel=(%.3f,%.3f,%.3f) dat=(%.0f,%.3f,%.3f,%.1f)\n",
+                        p0.pos[0], p0.pos[1], p0.pos[2], p0.pos[3],
+                        p0.vel[0], p0.vel[1], p0.vel[2],
+                        p0.dat[0], p0.dat[1], p0.dat[2], p0.dat[3]);
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Log All Particles (first 10)")) {
+                for (int i = 0; i < std::min(g_ParticleCount, 10); i++) {
+                    ParticleData p = g_ParticleSystem.getParticle(i);
+                    if (p.pos[3] > 0.0f) {
+                        fprintf(stderr, "P%d: pos=(%.3f,%.3f,%.3f, m=%.6f) type=%.0f\n",
+                            i, p.pos[0], p.pos[1], p.pos[2], p.pos[3], p.dat[0]);
+                    }
+                }
+            }
+            
+            ImGui::End();
+        }
+
         // Rendering
         ImGui::Render();
         ImDrawData* draw_data = ImGui::GetDrawData();
@@ -1128,6 +1362,11 @@ int main(int, char**)
         if (!is_minimized)
         {
             if (!io.WantCaptureKeyboard) {
+                // F1 to toggle debug mode
+                if (ImGui::IsKeyPressed(ImGuiKey_F1)) {
+                    g_DebugMode = !g_DebugMode;
+                }
+                
                 float moveSpeed = 0.5f * (g_Camera.getDistance() / 25.0f);
                 if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift)) moveSpeed *= 3.0f;
                 // Camera-local movement (Universe Sandbox style)
