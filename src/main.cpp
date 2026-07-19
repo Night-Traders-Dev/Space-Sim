@@ -944,6 +944,7 @@ int main(int, char**)
 
     // Our state
     ImVec4 clear_color = ImVec4(0.01f, 0.02f, 0.05f, 1.00f);
+    bool firstFrame = true;
     
     // Main loop
     while (!glfwWindowShouldClose(window))
@@ -970,6 +971,13 @@ int main(int, char**)
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
+
+        // Auto-spawn galaxy on first frame
+        if (firstFrame) {
+            g_ParticleSystem.resetGalaxy();
+            g_ParticleCount = 100000;
+            firstFrame = false;
+        }
 
         // Space-Time Simulation Settings Window
         {
@@ -1058,7 +1066,7 @@ int main(int, char**)
         // Debug Window
         if (g_DebugMode) {
             ImGui::SetNextWindowSize(ImVec2(400, 600), ImGuiCond_FirstUseEver);
-            ImGui::Begin("DEBUG CONSOLE", &g_DebugMode, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMouseInputs);
+            ImGui::Begin("DEBUG CONSOLE", &g_DebugMode, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMouseInputs | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoFocusOnAppearing);
             
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 1.0f, 0.0f, 1.0f));
             ImGui::Text("=== SIMULATION STATE ===");
@@ -1233,7 +1241,7 @@ int main(int, char**)
         // Debug Window (F1 to toggle)
         if (g_DebugMode) {
             ImGui::SetNextWindowSize(ImVec2(600, 800), ImGuiCond_FirstUseEver);
-            ImGui::Begin("DEBUG PANEL", &g_DebugMode, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavFocus);
+            ImGui::Begin("DEBUG PANEL", &g_DebugMode, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoFocusOnAppearing);
             
             // Input Handling Debug
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.80f, 0.85f, 1.0f));
@@ -1361,7 +1369,7 @@ int main(int, char**)
         const bool is_minimized = (draw_data->DisplaySize.x <= 0.0f || draw_data->DisplaySize.y <= 0.0f);
         if (!is_minimized)
         {
-            if (!io.WantCaptureKeyboard) {
+            if (!io.WantCaptureKeyboard || ImGui::IsKeyDown(ImGuiKey_W) || ImGui::IsKeyDown(ImGuiKey_S) || ImGui::IsKeyDown(ImGuiKey_A) || ImGui::IsKeyDown(ImGuiKey_D) || ImGui::IsKeyDown(ImGuiKey_R) || ImGui::IsKeyDown(ImGuiKey_F) || ImGui::IsKeyDown(ImGuiKey_Q) || ImGui::IsKeyDown(ImGuiKey_E)) {
                 // F1 to toggle debug mode
                 if (ImGui::IsKeyPressed(ImGuiKey_F1)) {
                     g_DebugMode = !g_DebugMode;
