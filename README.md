@@ -54,10 +54,10 @@ Objects are classified by mass with procedural visual rendering:
 - **Empty default scene**: Start with a clean slate and spawn what you want
 
 ### Spacetime Visualization
-- **3D grid**: 48×48 wireframe mesh with vertical pillars showing gravitational deformation
-- **Gravitational wave visualization**: Animated ripple rings radiating outward
-- **Time dilation display**: Red-tinted grid overlay where time slows down
-- **Color-coded curvature**: Blue (shallow) → red (deep) gradient
+- **3D volumetric grid**: 8 concentric spherical shells (32×32 segments each = 49,152 vertices) showing gravitational deformation in true 3D
+- **Gravitational wave visualization**: Animated spherical ripple waves radiating outward from camera target
+- **Time dilation display**: Red-tinted shell overlay where time slows down
+- **Color-coded curvature**: Blue (shallow) → red (deep) gradient on shell surfaces
 
 ### Procedural Rendering
 - Every object type has a unique procedural fragment shader texture
@@ -122,7 +122,7 @@ Requires CMake, Vulkan SDK 1.3+, and a C++20 compiler.
 3. `octree_summarize.comp` — Bottom-up center-of-mass summary
 4. `particle_bh.comp` — Barnes-Hut gravity + gas physics + time dilation + gravitational wave loss
 5. `particle.vert` / `particle.frag` — Procedural point sprite rendering
-6. `grid.vert` / `grid.frag` — Spacetime curvature grid with gravitational deformation
+6. `grid.vert` / `grid.frag` — **3D volumetric** spacetime curvature grid (8 spherical shells)
 
 ### Key Source Files
 
@@ -132,5 +132,5 @@ Requires CMake, Vulkan SDK 1.3+, and a C++20 compiler.
 | `src/Camera.hpp` / `src/Camera.cpp` | OrbitCamera: 3D orbit, local-frame movement, ray projection |
 | `src/ParticleSystem.hpp` / `src/ParticleSystem.cpp` | Particle management, Vulkan resources, pipelines, spawning |
 | `src/shaders/particle_bh.comp` | Main physics compute shader (gravity, time dilation, GW, classification) |
-| `src/shaders/grid.vert` | Grid vertex shader (deformation, GW ripples, time dilation coloring) |
+| `src/shaders/grid.vert` | **3D grid vertex shader** (8 spherical shells, deformation, GW ripples, time dilation coloring) |
 | `src/shaders/grid.frag` | Grid fragment shader (color gradient, red tint overlay) |

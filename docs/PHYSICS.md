@@ -124,7 +124,14 @@ wave = sin(d · 0.5 − t · 2.0) · 0.3 · exp(−d · 0.008)
 
 ## Spacetime Curvature Grid
 
-The 48 × 48 wireframe grid at y = 0 (camera-target height) displays:
+The 3D volumetric grid displays gravitational potential as spherical shell deformation:
+
+### Volumetric spherical shells
+
+8 concentric spherical shells at radii proportional to camera distance:
+- 32 latitudinal × 32 longitudinal segments per shell
+- 49,152 vertices total (8 shells × 32 × 32 × 6 vertices per quad)
+- Each shell centered on camera target in full 3D (X, Y, Z)
 
 ### Gravitational deformation
 
@@ -132,11 +139,32 @@ The 48 × 48 wireframe grid at y = 0 (camera-target height) displays:
 displacement = Φ(r) · strength
 ```
 
-Where `strength = G · 0.002` is a visual tuning factor.
+Where `Φ(r)` is gravitational potential computed per vertex by summing over octree nodes up to 500 entries.
 
-### Vertical pillars
+### Vertical displacement (radial)
 
-Each grid point has a vertical line from `max(−displacement · 0.5, −10.0)` to `displacement`, giving a 3D "well" appearance around massive objects.
+Each vertex is displaced along its radial vector from the camera target:
+```
+wpDisp = wp + normalize(wp - center) * disp
+```
+
+Where `center = (camX, camY, camZ)` is the camera target position.
+
+### Gravitational wave visualization
+
+Spherical wave ripples expanding from camera target:
+```
+d = distance from camera target
+wave = sin(d · 0.5 − t · 2.0) · 0.3 · exp(−d · 0.008)
+```
+
+### Time dilation overlay
+
+```
+float td = 1.0 / sqrt(max(1.0 - min(pot * 0.0005, 0.99), 0.01));
+```
+
+Shells turn red where `td > 1.05`.
 
 ### Coloring
 

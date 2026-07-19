@@ -51,14 +51,14 @@ Bindings 1 and 2 include `VK_SHADER_STAGE_VERTEX_BIT` so the grid vertex shader 
 ### Grid Vertex Count
 
 ```
-gridVertexCount = 4 * GRID_RES * (GRID_RES - 1) + 2 * GRID_RES * GRID_RES
-                = 4 * 48 * 47 + 2 * 48 * 48 = 13632
+gridVertexCount = SHELLS * SEGS * SEGS * 6
+                = 8 * 32 * 32 * 6 = 49,152
 ```
 
 Broken down:
-- Horizontal grid lines: 2 vertices × 48 × 47 segments = 4512 vertices
-- Vertical grid lines: 2 vertices × 48 × 47 segments = 4512 vertices
-- Pillars: 2 vertices × 48 × 48 points = 4608 vertices
+- 8 spherical shells
+- 32 × 32 quads per shell
+- 6 vertices per quad (2 triangles × 3 vertices)
 
 ### Spawning
 
@@ -161,12 +161,13 @@ Appears on selection. Displays:
 
 ### Vertex shader
 
-Generates 13632 vertices from `gl_VertexIndex`:
-- 0–4511: horizontal grid lines (48 rows × 47 segments × 2 verts)
-- 4512–9023: vertical grid lines (47 segments × 48 cols × 2 verts)
-- 9024–13631: pillars (48×48 grid points × 2 verts)
+Generates 49,152 vertices from `gl_VertexIndex`:
+- 8 concentric spherical shells
+- 32 latitudinal × 32 longitudinal segments per shell
+- 6 vertices per quad (2 triangles × 3 vertices)
+- Total: 8 × 32 × 32 × 6 = 49,152 vertices
 
-Each vertex position is offset by the camera target position (`camX, camY` → `tgt.x, tgt.z`) to follow the viewport center.
+Each vertex position is computed in spherical coordinates, then offset by the camera target position (`camX, camY, camZ`) to follow the viewport center in full 3D.
 
 ### Displacement computation
 
@@ -180,9 +181,11 @@ for (int i = 1; i < min(nodeCount, 500); i++) {
 float disp = pot * strength;
 ```
 
-- `wp` = vertex world position at y=0
+- `wp` = vertex world position on spherical shell
 - `strength = G * 0.002` (gravity × tuning factor)
 - GW ripples added when enabled: `wave = sin(d * 0.5 − t * 2.0) * 0.3 * exp(−d * 0.008)`
+  - `d` = distance from camera target (spherical waves)
+- Radial displacement applied: `wpDisp = wp + normalize(wp - center) * disp`
 
 ### Time dilation overlay
 
@@ -190,7 +193,7 @@ float disp = pot * strength;
 float td = 1.0 / sqrt(max(1.0 - min(pot * 0.0005, 0.99), 0.01));
 ```
 
-Passed to fragment shader as `outTimeDil`. Grid turns red where `td > 1.05`.
+Passed to fragment shader as `outTimeDil`. Shells turn red where `td > 1.05`.
 
 ---
 

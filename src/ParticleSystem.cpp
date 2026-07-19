@@ -399,10 +399,12 @@ void ParticleSystem::init(const ParticleSystemInitInfo& info) {
     vkDestroyShaderModule(device, gridFragModule, nullptr);
     vkDestroyShaderModule(device, gridVertModule, nullptr);
 
-    // Grid vertex count: 4 * GRID_RES * (GRID_RES-1) grid lines + 2 * GRID_RES * GRID_RES pillars
-    #define GRID_RES 48
-    gridVertexCount = 4 * GRID_RES * (GRID_RES - 1) + 2 * GRID_RES * GRID_RES;
-    #undef GRID_RES
+    // Grid vertex count: SHELLS shells * SEGS lat * SEGS lon * 2 tris * 3 verts
+    #define SHELLS 8
+    #define SEGS 32
+    gridVertexCount = SHELLS * SEGS * SEGS * 6;
+    #undef SHELLS
+    #undef SEGS
 }
 
 void ParticleSystem::cleanup() {
@@ -420,10 +422,10 @@ void ParticleSystem::cleanup() {
     vkFreeMemory(device, particleBufferMemory, nullptr);
 }
 
-void ParticleSystem::compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass, uint32_t stopFlag, uint32_t relativisticFlag) {
+void ParticleSystem::compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseZ, float mouseMass, uint32_t stopFlag, uint32_t relativisticFlag) {
     
     uint32_t flags = (stopFlag << 1) | (relativisticFlag & 1u);
-    struct { float dt; float gravity; float damping; uint32_t count; float mx; float my; float mmass; uint32_t flags; } pcs = { dt, gravity, damping, activeParticles, mouseX, mouseY, mouseMass, flags };
+    struct { float dt; float gravity; float damping; uint32_t count; float mx; float my; float mz; float mmass; uint32_t flags; } pcs = { dt, gravity, damping, activeParticles, mouseX, mouseY, mouseZ, mouseMass, flags };
     
     // Reset
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineReset);
@@ -608,11 +610,11 @@ VkPipeline ParticleSystem::createGraphicsPipeline(VkRenderPass renderPass, VkPip
     return pipeline;
 }
 
-void ParticleSystem::renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZoom) {
+void ParticleSystem::renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZ, float camZoom) {
     if (gridVertexCount == 0) return;
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gridPipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, gridPipelineLayout, 0, 1, &descriptorSet, 0, nullptr);
-    struct { float mat[16]; float gs; float st; float tm; uint32_t fl; float cx; float cy; float cz; float _pad; } pcs = { {0}, gridSize, strength, time, flags, camX, camY, camZoom, 0.0f };
+    struct { float mat[16]; float gs; float st; float tm; uint32_t fl; float cx; float cy; float cz; float czm; } pcs = { {0}, gridSize, strength, time, flags, camX, camY, camZ, camZoom };
     memcpy(pcs.mat, viewProj, 64);
     vkCmdPushConstants(cmd, gridPipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 96, &pcs);
     vkCmdDraw(cmd, gridVertexCount, 1, 0, 0);
@@ -644,12 +646,12 @@ void ParticleSystem::resetGalaxy() {
     // Cloud center positions (6 dense hydrogen clouds)
     struct Cloud { float x, y, z; float radius; };
     Cloud clouds[6] = {
-        {  0.0f,  0.0f, 0.0f, 6.0f },
-        { 12.0f,  8.0f, 2.0f, 5.0f },
-        { -8.0f, 14.0f, -3.0f, 4.5f },
-        { 15.0f, -10.0f, 1.0f, 5.5f },
-        { -12.0f, -12.0f, -2.0f, 4.0f },
-        {  5.0f, -18.0f, 3.0f, 5.0f },
+        {  0.0f,  0.0f,  0.0f, 6.0f },
+        { 12.0f,  8.0f,  5.0f, 5.0f },
+        { -8.0f, 14.0f, -6.0f, 4.5f },
+        { 15.0f, -10.0f,  3.0f, 5.5f },
+        { -12.0f, -12.0f, -4.0f, 4.0f },
+        {  5.0f, -18.0f,  6.0f, 5.0f },
     };
 
     float cloudParticleRatio = 0.85f; // 85% gas in clouds, 15% diffuse background
@@ -660,9 +662,10 @@ void ParticleSystem::resetGalaxy() {
     for (uint32_t i = 0; i < cloudParticles && idx < maxParticles; i++, idx++) {
         int ci = i % 6;
         Cloud& c = clouds[ci];
-        float px = cloudDist(rnd) * (c.radius / 8.0f) * 4.0f + c.x;
-        float py = cloudDist(rnd) * (c.radius / 8.0f) * 4.0f + c.y;
-        float pz = cloudDist(rnd) * (c.radius / 8.0f) * 2.0f + c.z;
+        float scale = c.radius / 8.0f * 4.0f;
+        float px = cloudDist(rnd) * scale + c.x;
+        float py = cloudDist(rnd) * scale + c.y;
+        float pz = cloudDist(rnd) * scale + c.z;
 
         float mass = gasMassDist(rnd);
         particles[idx].pos[0] = px;
@@ -688,7 +691,7 @@ void ParticleSystem::resetGalaxy() {
         float mass = 0.01f + seedDist(rnd) * 0.04f;
         particles[idx].pos[0] = bgDist(rnd);
         particles[idx].pos[1] = bgDist(rnd);
-        particles[idx].pos[2] = bgDist(rnd) * 0.3f;
+        particles[idx].pos[2] = bgDist(rnd);
         particles[idx].pos[3] = mass;
         particles[idx].vel[0] = 0.0f;
         particles[idx].vel[1] = 0.0f;

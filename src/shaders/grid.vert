@@ -12,14 +12,15 @@ layout(push_constant) uniform Constants {
     uint flags;
     float camX;
     float camY;
+    float camZ;
     float camZoom;
 } push;
 
 layout(location = 0) out float outDisp;
 layout(location = 1) out float outTimeDil;
 
-#define GRID_RES 48
-#define SEGS (GRID_RES - 1)
+#define SHELLS 8
+#define SEGS 32
 
 float computePotential(vec3 wp) {
     float pot = 0.0;
@@ -35,65 +36,76 @@ float computePotential(vec3 wp) {
 
 void main() {
     uint idx = gl_VertexIndex;
-    uint segIdx = idx / 2u;
-    uint vertInSeg = idx % 2u;
-    uint segs = uint(SEGS);
-    uint hLines = uint(GRID_RES) * segs;      // horizontal grid lines
-    uint vLines = hLines;                      // vertical grid lines
-    uint totalGrid = hLines + vLines;          // = 2 * hLines
-    // Pillars: one per grid point = GRID_RES * GRID_RES, 2 verts each
-    uint pillars = uint(GRID_RES) * uint(GRID_RES);
-    uint totalVerts = (totalGrid + pillars) * 2u;
-
+    
+    // Total vertices: SHELLS shells * (SEGS*SEGS*6 quads * 2 tris * 3 verts) = SHELLS * SEGS * SEGS * 36
+    // Actually: each shell has SEGS latitudinal lines * SEGS longitudinal lines * 2 triangles * 3 vertices
+    uint vertsPerShell = uint(SEGS) * uint(SEGS) * 6u;
+    uint totalVerts = uint(SHELLS) * vertsPerShell;
+    
     if (idx >= totalVerts) { gl_Position = vec4(0,0,0,1); return; }
-
-    float x, z, y = 0.0;
-    bool isPillar = false;
-
-    float cx = push.camX;
-    float cz = push.camY; // API passes tgt.z as camY
-    if (segIdx < hLines) {
-        uint row = segIdx / segs;
-        uint col = segIdx % segs;
-        z = (float(row) / float(GRID_RES-1) - 0.5) * push.gridSize + cz;
-        x = (float(col + vertInSeg) / float(segs) - 0.5) * push.gridSize + cx;
-    } else if (segIdx < totalGrid) {
-        uint vl = segIdx - hLines;
-        uint col = vl / segs;
-        uint row = vl % segs;
-        x = (float(col) / float(GRID_RES-1) - 0.5) * push.gridSize + cx;
-        z = (float(row + vertInSeg) / float(segs) - 0.5) * push.gridSize + cz;
+    
+    uint shellIdx = idx / vertsPerShell;
+    uint localIdx = idx % vertsPerShell;
+    
+    uint triIdx = localIdx / 3u;
+    uint vertInTri = localIdx % 3u;
+    
+    uint quadIdx = triIdx / 2u;
+    uint triInQuad = triIdx % 2u;
+    
+    uint segs = uint(SEGS);
+    uint latIdx = quadIdx / segs;
+    uint lonIdx = quadIdx % segs;
+    
+    float shellRadius = push.gridSize * (float(shellIdx + 1) / float(SHELLS));
+    
+    float lat0 = (float(latIdx) / float(segs)) * 3.14159;
+    float lat1 = (float(latIdx + 1) / float(segs)) * 3.14159;
+    float lon0 = (float(lonIdx) / float(segs)) * 6.28318;
+    float lon1 = (float(lonIdx + 1) / float(segs)) * 6.28318;
+    
+    // Quad vertices (spherical coordinates)
+    vec3 v0 = vec3(sin(lat0) * cos(lon0), cos(lat0), sin(lat0) * sin(lon0));
+    vec3 v1 = vec3(sin(lat1) * cos(lon0), cos(lat1), sin(lat1) * sin(lon0));
+    vec3 v2 = vec3(sin(lat1) * cos(lon1), cos(lat1), sin(lat1) * sin(lon1));
+    vec3 v3 = vec3(sin(lat0) * cos(lon1), cos(lat0), sin(lat0) * sin(lon1));
+    
+    vec3 wp;
+    if (triInQuad == 0u) {
+        // Triangle 0: v0, v1, v2
+        if (vertInTri == 0u) wp = v0 * shellRadius;
+        else if (vertInTri == 1u) wp = v1 * shellRadius;
+        else wp = v2 * shellRadius;
     } else {
-        isPillar = true;
-        uint pi = segIdx - totalGrid;
-        uint row = pi / uint(GRID_RES);
-        uint col = pi % uint(GRID_RES);
-        x = (float(col) / float(GRID_RES-1) - 0.5) * push.gridSize + cx;
-        z = (float(row) / float(GRID_RES-1) - 0.5) * push.gridSize + cz;
+        // Triangle 1: v0, v2, v3
+        if (vertInTri == 0u) wp = v0 * shellRadius;
+        else if (vertInTri == 1u) wp = v2 * shellRadius;
+        else wp = v3 * shellRadius;
     }
-
-    vec3 wp = vec3(x, 0.0, z);
+    
+// Offset by camera target
+    wp.x += push.camX;
+    wp.y += push.camY;
+    wp.z += push.camZ;
+    
     float pot = computePotential(wp);
     float disp = pot * push.strength;
-
+    
     bool gwVis = (push.flags & 1u) != 0u;
     if (gwVis) {
-        float d = length(wp);
+        vec3 center = vec3(push.camX, push.camY, push.camZ);
+        float d = length(wp - center);
         float wave = sin(d * 0.5 - push.time * 2.0) * 0.3 * exp(-d * 0.008);
         disp += wave;
     }
-
+    
     float td = 1.0 / sqrt(max(1.0 - min(pot * 0.0005, 0.99), 0.01));
-
-    if (isPillar) {
-        // Pillar bottom at ground level, top at displaced surface
-        y = (vertInSeg == 0u) ? max(-disp * 0.5, -10.0) : disp;
-    } else {
-        y = disp;
-    }
-
-    wp.y = y;
-    gl_Position = push.viewProj * vec4(wp, 1.0);
-    outDisp = (isPillar && vertInSeg == 0u) ? 0.0 : disp;
+    
+    // Apply displacement along radial direction
+    vec3 center = vec3(push.camX, push.camY, push.camZ);
+    vec3 wpDisp = wp + normalize(wp - center) * disp;
+    
+    gl_Position = push.viewProj * vec4(wpDisp, 1.0);
+    outDisp = disp;
     outTimeDil = td;
 }

@@ -24,11 +24,11 @@ public:
     void init(const ParticleSystemInitInfo& info);
     void cleanup();
     
-    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseMass, uint32_t stopFlag = 0, uint32_t relativisticFlag = 0);
+    void compute(VkCommandBuffer cmd, float dt, float gravity, float damping, uint32_t activeParticles, float mouseX, float mouseY, float mouseZ, float mouseMass, uint32_t stopFlag = 0, uint32_t relativisticFlag = 0);
     
     void render(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj);
     void renderWithPipeline(VkCommandBuffer cmd, uint32_t activeParticles, const float* viewProj, VkPipeline pipeline, VkPipelineLayout layout);
-    void renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZoom);
+    void renderGrid(VkCommandBuffer cmd, const float* viewProj, float gridSize, float strength, float time, uint32_t flags, float camX, float camY, float camZ, float camZoom);
     void setGridVertexCount(uint32_t n) { gridVertexCount = n; }
     void spawnParticle(VkCommandBuffer cmd, uint32_t index, float x, float y, float z, float mass, float vx, float vy, float vz);
 

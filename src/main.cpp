@@ -412,12 +412,17 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         if (g_BatchSpawnCount > 0 && g_ParticleCount < 100000) {
             int batch = std::min(g_BatchSpawnCount, 200);
             for (int i = 0; i < batch && g_ParticleCount < 100000; i++) {
-                float angle = (float(i) / float(batch)) * 6.2831853f + (i % 3) * 2.094f;
+                // Spherical distribution for true 3D gas cloud
+                float phi = acos(1.0f - 2.0f * (float(i) / float(batch)));
+                float theta = (float(i) / float(batch)) * 6.2831853f * 3.0f + (i % 3) * 2.094f;
                 float dist = (float(i % 10) + 1.0f) * 0.3f;
-                float gx = g_MouseX + cos(angle) * dist;
-                float gy = g_MouseY + sin(angle) * dist;
+                
+                float gx = g_MouseX + sin(phi) * cos(theta) * dist;
+                float gy = g_MouseY + sin(phi) * sin(theta) * dist;
+                float gz = g_MouseZ + cos(phi) * dist;
+                
                 float gmass = 0.02f + ((float)(i % 7) * 0.01f);
-                g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, gx, gy, g_MouseZ + (float(i) * 0.1f - 0.5f) * 0.5f, gmass, 0.0f, 0.0f, 0.0f);
+                g_ParticleSystem.spawnParticle(fd->CommandBuffer, g_ParticleCount, gx, gy, gz, gmass, 0.0f, 0.0f, 0.0f);
                 g_ParticleCount++;
             }
             g_BatchSpawnCount -= batch;
@@ -432,7 +437,7 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         }
     }
 
-    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseMass, g_StopRequested ? 1u : 0u, g_Relativistic ? 1u : 0u);
+    g_ParticleSystem.compute(fd->CommandBuffer, 0.016f * g_TimeScale, g_Gravity, 1.0f, g_ParticleCount, g_MouseX, g_MouseY, g_MouseZ, g_MouseMass, g_StopRequested ? 1u : 0u, g_Relativistic ? 1u : 0u);
     g_StopRequested = false;
 
     VkMemoryBarrier memBarrier = {};
@@ -524,7 +529,7 @@ static void FrameRender(ImGui_ImplVulkanH_Window* wd, ImDrawData* draw_data)
         float strength = g_Gravity * 0.002f;
         uint32_t gwFlags = g_GWVisualization ? 1u : 0u;
         glm::vec3 tgt = g_Camera.getTarget();
-        g_ParticleSystem.renderGrid(fd->CommandBuffer, &viewProj[0][0], gridSize, strength, g_SimTime, gwFlags, tgt.x, tgt.z, g_Camera.getDistance());
+        g_ParticleSystem.renderGrid(fd->CommandBuffer, &viewProj[0][0], gridSize, strength, g_SimTime, gwFlags, tgt.x, tgt.y, tgt.z, g_Camera.getDistance());
     }
     g_ParticleSystem.render(fd->CommandBuffer, g_ParticleCount, &viewProj[0][0]);
 
@@ -1028,6 +1033,7 @@ int main(int, char**)
                 ImGui::SliderFloat("Vel X", &g_SpawnVelX, -50.0f, 50.0f);
                 ImGui::SliderFloat("Vel Y", &g_SpawnVelY, -50.0f, 50.0f);
                 ImGui::SliderFloat("Vel Z", &g_SpawnVelZ, -50.0f, 50.0f);
+                ImGui::SliderFloat("Spawn Depth (Z)", &g_MouseZ, -100.0f, 100.0f, "%.1f");
                 ImGui::Unindent();
             }
 
